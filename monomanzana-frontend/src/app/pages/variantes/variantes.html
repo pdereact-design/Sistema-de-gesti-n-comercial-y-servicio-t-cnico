@@ -1,0 +1,178 @@
+<section class="var">
+  <header class="var__head">
+    <div>
+      <h1>Variantes de productos</h1>
+      <p>Administra las versiones comerciales de cada producto.</p>
+    </div>
+    @if (puedeEditar() && productoActual()) {
+      <button type="button" class="var-btn var-btn--primary" (click)="abrirCrear()">
+        <span aria-hidden="true">＋</span> Nueva variante
+      </button>
+    }
+  </header>
+
+  <nav class="var__nav" aria-label="Módulos de catálogo">
+    <a routerLink="/productos">Productos</a>
+    <a routerLink="/categorias">Categorías</a>
+    <a routerLink="/modelos">Modelos iPhone</a>
+    <a routerLink="/variantes" class="var__nav--active" aria-current="page">Variantes</a>
+  </nav>
+
+  <section class="var__chooser">
+    <div>
+      <h2>Seleccionar producto</h2>
+      <p>Las variantes siempre se registran dentro de un producto.</p>
+    </div>
+    <select aria-label="Producto al que pertenecen las variantes" [ngModel]="productoId" (ngModelChange)="seleccionarProducto($event)" [disabled]="cargandoProductos()">
+      @if (!productoId) { <option [ngValue]="0">Selecciona un producto</option> }
+      @for (p of productos(); track p.id) {
+        <option [ngValue]="p.id">{{ p.codigo }} · {{ p.nombre }}</option>
+      }
+    </select>
+    @if (productoActual()) {
+      <div class="var__product-meta">
+        <span class="var__chip">{{ productoActual()?.tipo === 'iphone' ? 'iPhone' : productoActual()?.tipo === 'repuesto' ? 'Repuesto' : 'Accesorio' }}</span>
+        <span>{{ productoActual()?.nombre }}</span>
+      </div>
+    }
+  </section>
+
+  @if (aviso()) { <p class="var__notice" role="status">{{ aviso() }}</p> }
+  @if (error()) { <p class="var__error" role="alert">{{ error() }}</p> }
+
+  <div class="var__stats">
+    <article><span>Total de variantes</span><strong>{{ variantes().length }}</strong></article>
+    <article><span>Activas</span><strong>{{ activas() }}</strong></article>
+    <article><span>Inactivas</span><strong>{{ inactivas() }}</strong></article>
+  </div>
+
+  <div class="var__filters">
+    <label class="var__search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="search" aria-label="Buscar variantes" placeholder="Buscar por codigo, color o capacidad..." [ngModel]="busqueda" (ngModelChange)="buscar($event)" />
+    </label>
+    <select aria-label="Filtrar estado" [ngModel]="filtroEstado" (ngModelChange)="filtrarEstado($event)">
+      <option value="">Todos los estados</option>
+      <option value="true">Activas</option>
+      <option value="false">Inactivas</option>
+    </select>
+    @if (busqueda || filtroEstado) {
+      <button class="var-btn var-btn--outline" (click)="limpiarFiltros()">Limpiar</button>
+    }
+  </div>
+
+  @if (cargandoProductos() || cargandoVariantes()) {
+    <div class="var__empty"><span class="var__spinner"></span>Cargando datos...</div>
+  } @else if (!productoActual()) {
+    <div class="var__empty">No hay productos disponibles. Registra uno desde Productos.</div>
+  } @else {
+    <div class="var__table-wrap">
+      <table class="var__table">
+        <thead><tr>
+          <th>Codigo</th><th>Características</th><th>Compra</th><th>Venta</th><th>Stock mín.</th><th>Estado</th>
+          @if (puedeEditar()) { <th class="var__actions">Acciones</th> }
+        </tr></thead>
+        <tbody>
+          @for (v of variantesFiltradas(); track v.id) {
+            <tr [class.var__inactive]="!v.activo">
+              <td class="var__sku">{{ v.sku }}</td>
+              <td>
+                <div class="var__details">
+                  @if (v.color) { <span>{{ v.color }}</span> }
+                  @if (v.almacenamiento) { <span>{{ v.almacenamiento }}</span> }
+                  @if (v.condicion) { <span>{{ v.condicion === 'nuevo' ? 'Nuevo' : 'Seminuevo' }}</span> }
+                  @if (!v.color && !v.almacenamiento && !v.condicion) { <span>Presentación estándar</span> }
+                </div>
+              </td>
+              <td>S/ {{ formatoPrecio(v.precio_compra) }}</td>
+              <td class="var__sale">S/ {{ formatoPrecio(v.precio_venta) }}</td>
+              <td>{{ v.stock_minimo }}</td>
+              <td><span class="var__badge" [class.var__badge--off]="!v.activo">{{ v.activo ? 'Activa' : 'Inactiva' }}</span></td>
+              @if (puedeEditar()) {
+                <td class="var__actions">
+                  <button class="var__icon" title="Editar variante" [attr.aria-label]="'Editar ' + v.sku" (click)="abrirEditar(v)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
+                  </button>
+                  <button class="var__icon" [class.var__icon--danger]="v.activo" [class.var__icon--success]="!v.activo" [title]="v.activo ? 'Desactivar' : 'Activar'" [attr.aria-label]="(v.activo ? 'Desactivar ' : 'Activar ') + v.sku" [disabled]="cambiandoId() !== null" (click)="cambiarEstado(v)">
+                    @if (v.activo) {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.58 10.59a2 2 0 0 0 2.83 2.82"/><path d="M9.88 5.09A10.9 10.9 0 0 1 12 4.9c5 0 9 4.1 10 7.1a13.3 13.3 0 0 1-3.17 4.6"/><path d="M6.61 6.61C4.43 8.04 2.79 10.05 2 12c1 3 5 7.1 10 7.1 1.34 0 2.63-.3 3.8-.84"/></svg>
+                    } @else {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12s3.64-7 10-7 10 7 10 7-3.64 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    }
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr><td class="var__table-empty" [attr.colspan]="puedeEditar() ? 7 : 6">No se encontraron variantes para este producto.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="var__foot">{{ variantesFiltradas().length }} variante(s) encontradas</p>
+  }
+</section>
+
+@if (modal()) {
+  <div class="var__overlay" (click)="cerrarModal()">
+    <section class="var__modal" role="dialog" aria-modal="true" aria-labelledby="var-title" (click)="$event.stopPropagation()">
+      <header class="var__modal-head">
+        <div>
+          <h2 id="var-title">{{ modal() === 'crear' ? 'Nueva variante' : 'Editar variante' }}</h2>
+          <p>{{ productoActual()?.nombre }}</p>
+        </div>
+        <button class="var__close" type="button" aria-label="Cerrar" [disabled]="guardando()" (click)="cerrarModal()">×</button>
+      </header>
+      @if (errorModal()) { <div class="var__error" role="alert">{{ errorModal() }}</div> }
+      <form class="var__form" (ngSubmit)="guardar()" novalidate>
+        <div class="var__field">
+          <label for="var-sku">Código de variante *</label>
+          <input id="var-sku" name="sku" [(ngModel)]="form.sku" maxlength="100" [readonly]="modal() === 'crear'" [disabled]="guardando()" />
+          <small>Se propone un SKU automático según el producto. Al editar, puedes corregirlo.</small>
+        </div>
+        @if (productoActual()?.tipo !== 'repuesto') {
+          <div class="var__field">
+            <label for="var-color">Color {{ productoActual()?.tipo === 'iphone' ? '*' : '(opcional)' }}</label>
+            <input id="var-color" name="color" [(ngModel)]="form.color" placeholder="Ej.: Titanio natural" [disabled]="guardando()" />
+          </div>
+        }
+        @if (productoActual()?.tipo === 'iphone') {
+          <div class="var__row">
+            <div class="var__field">
+              <label for="var-almacenamiento">Capacidad *</label>
+              <select id="var-almacenamiento" name="almacenamiento" [(ngModel)]="form.almacenamiento" [disabled]="guardando()">
+                <option [ngValue]="null">Seleccionar capacidad</option>
+                @for (cap of ['64 GB','128 GB','256 GB','512 GB','1 TB','2 TB']; track cap) { <option [value]="cap">{{ cap }}</option> }
+              </select>
+            </div>
+            <div class="var__field">
+              <label for="var-condicion">Condición *</label>
+              <select id="var-condicion" name="condicion" [(ngModel)]="form.condicion" [disabled]="guardando()">
+                <option value="nuevo">Nuevo</option><option value="seminuevo">Seminuevo</option>
+              </select>
+            </div>
+          </div>
+        }
+        <div class="var__row">
+          <div class="var__field">
+            <label for="var-compra">Precio de compra (S/) *</label>
+            <input id="var-compra" type="number" min="0" step="0.01" name="compra" [(ngModel)]="form.precio_compra" [disabled]="guardando()" />
+          </div>
+          <div class="var__field">
+            <label for="var-venta">Precio de venta (S/) *</label>
+            <input id="var-venta" type="number" min="0" step="0.01" name="venta" [(ngModel)]="form.precio_venta" [disabled]="guardando()" />
+          </div>
+        </div>
+        <div class="var__field">
+          <label for="var-stock">Stock mínimo *</label>
+          <input id="var-stock" type="number" min="0" step="1" name="stock" [(ngModel)]="form.stock_minimo" [disabled]="guardando()" />
+          <small>Es una alerta mínima; las existencias reales se registran en Inventario.</small>
+        </div>
+        <footer class="var__modal-actions">
+          <button class="var-btn var-btn--outline" type="button" (click)="cerrarModal()" [disabled]="guardando()">Cancelar</button>
+          <button class="var-btn var-btn--primary" type="submit" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : modal() === 'crear' ? 'Registrar variante' : 'Guardar cambios' }}</button>
+        </footer>
+      </form>
+    </section>
+  </div>
+}

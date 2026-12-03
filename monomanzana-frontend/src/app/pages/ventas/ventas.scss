@@ -1,0 +1,676 @@
+
+/* Contenedor principal */
+.ventas {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  color: var(--text-primary, #263248);
+}
+
+/* Encabezado */
+.ventas__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ventas__header h1 {
+  margin: 4px 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -.04em;
+}
+
+.ventas__header p,
+.v-panel__head p,
+.v-modal__head p {
+  color: var(--text-secondary, #778399);
+  font-size: .82rem;
+}
+
+.ventas__eyebrow {
+  color: #6571c9;
+  font-size: .65rem;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+/* Botones */
+.v-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 10px 15px;
+  border: 0;
+  border-radius: 11px;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.v-btn--primary {
+  background: linear-gradient(135deg, #5966d7, #4855c3);
+  color: #fff;
+  box-shadow: 0 6px 13px #4f5dc52b;
+}
+
+.v-btn--light {
+  border: 1px solid var(--border, #e5e9f0);
+  background: #fff;
+  color: #526078;
+}
+
+.v-btn--danger {
+  background: #b83d4b;
+  color: #fff;
+}
+
+.v-btn:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* Paneles */
+.v-panel {
+  padding: 20px;
+  border: 1px solid var(--border, #e5e9f0);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--shadow-card, 0 5px 18px #1d2a4510);
+}
+
+.v-panel__head,
+.v-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 17px;
+}
+
+.v-panel__head h2,
+.v-modal__head h2 {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #293653;
+}
+
+/* Filtros y campos */
+.v-filters {
+  display: flex;
+  gap: 8px;
+}
+
+.v-filters select,
+.v-label input,
+.v-label select,
+.v-label textarea,
+.v-cart-item input,
+.v-payment-grid input {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid #e0e6ef;
+  border-radius: 10px;
+  background: #fbfcfe;
+  color: #293653;
+  font: inherit;
+  font-size: .8rem;
+  outline: 0;
+}
+
+.v-label input:focus,
+.v-label select:focus,
+.v-label textarea:focus,
+.v-cart-item input:focus {
+  border-color: #7b86df;
+  box-shadow: 0 0 0 3px #5965d81a;
+}
+
+/* Tabla de ventas */
+.v-table-wrap {
+  overflow-x: auto;
+}
+
+.v-table {
+  width: 100%;
+  min-width: 850px;
+  border-collapse: collapse;
+  font-size: .78rem;
+}
+
+.v-table th {
+  padding: 13px 12px;
+  background: #f8f9fc;
+  color: #7d899d;
+  font-size: .66rem;
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.v-table td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #edf0f5;
+  color: #68758c;
+}
+
+/* Datos de venta */
+.v-code {
+  font-family: Consolas, monospace;
+  font-weight: 750;
+  color: #4855a8 !important;
+}
+
+.v-money {
+  font-weight: 800;
+  color: #293653 !important;
+}
+
+/* Estados */
+.v-status {
+  padding: 5px 9px;
+  border-radius: 99px;
+  background: #e9f7f0;
+  color: #137a53;
+  font-size: .68rem;
+  font-weight: 750;
+}
+
+.v-status--off {
+  background: #fff0ef;
+  color: #b42332;
+}
+
+/* Acciones */
+.v-actions {
+  white-space: nowrap;
+}
+
+.v-link {
+  margin-right: 9px;
+  color: #4f5bc6;
+  font-size: .75rem;
+  font-weight: 750;
+}
+
+.v-link--danger {
+  color: #b42332;
+}
+
+/* Estados vacíos */
+.v-empty,
+.v-state {
+  padding: 28px;
+  text-align: center;
+  color: #8996aa;
+  font-size: .8rem;
+}
+
+/* Alertas */
+.v-alert {
+  padding: 12px 14px;
+  border-radius: 11px;
+  font-size: .8rem;
+}
+
+.v-alert--success {
+  background: #edf9f1;
+  border: 1px solid #cbe9d9;
+  color: #16764f;
+}
+
+.v-alert--error {
+  background: #fff3f3;
+  border: 1px solid #f6d5d8;
+  color: #b42332;
+}
+
+.v-alert--warning {
+  margin-bottom: 15px;
+  background: #fff7e8;
+  border: 1px solid #f4dfb5;
+  color: #936016;
+}
+
+/* Fondo y estructura de modales */
+.v-overlay {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: #17203370;
+  backdrop-filter: blur(5px);
+}
+
+.v-modal {
+  width: min(100%, 560px);
+  max-height: 94vh;
+  overflow: auto;
+  padding: 25px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 25px 70px #19274333;
+}
+
+.v-modal--wide {
+  width: min(100%, 1120px);
+}
+
+.v-modal__head {
+  align-items: flex-start;
+}
+
+.v-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  color: #7b8798;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.v-close:hover {
+  background: #f3f5f9;
+}
+
+/* Distribución del formulario de venta */
+.v-sale-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, .9fr);
+  gap: 20px;
+}
+
+.v-products,
+.v-checkout {
+  min-width: 0;
+}
+
+/* Etiquetas de formulario */
+.v-label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+  color: #46536a;
+  font-size: .75rem;
+  font-weight: 750;
+}
+
+/* Lista de productos */
+.v-product-list {
+  display: flex;
+  max-height: 480px;
+  flex-direction: column;
+  gap: 7px;
+  overflow: auto;
+}
+
+.v-product {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e8ecf3;
+  border-radius: 12px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.v-product:hover {
+  border-color: #cbd0f6;
+  background: #fafaff;
+}
+
+.v-product:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.v-product strong,
+.v-cart-item strong {
+  display: block;
+  color: #293653;
+  font-size: .78rem;
+}
+
+.v-product small,
+.v-cart-item small {
+  display: block;
+  margin-top: 4px;
+  color: #8996aa;
+  font-size: .68rem;
+}
+
+/* Disponibilidad de productos */
+.v-product__stock {
+  color: #16845a;
+  font-size: .7rem;
+  white-space: nowrap;
+}
+
+.v-product__stock--empty {
+  color: #b42332;
+}
+
+.v-product__stock b {
+  margin-left: 7px;
+  font-size: 1rem;
+}
+
+/* Panel de compra */
+.v-checkout h3 {
+  margin-bottom: 12px;
+  color: #293653;
+  font-size: .95rem;
+  font-weight: 800;
+}
+
+/* Carrito */
+.v-cart {
+  display: flex;
+  max-height: 260px;
+  flex-direction: column;
+  gap: 8px;
+  overflow: auto;
+  margin-bottom: 12px;
+}
+
+.v-cart-item {
+  padding: 11px;
+  border: 1px solid #e8ecf3;
+  border-radius: 12px;
+}
+
+.v-cart-item__top,
+.v-cart-item__bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.v-cart-item__bottom {
+  margin-top: 10px;
+}
+
+.v-cart-item__bottom label,
+.v-payment-grid label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  color: #778399;
+  font-size: .66rem;
+}
+
+.v-cart-item__bottom input {
+  min-height: 34px;
+  width: 90px;
+}
+
+.v-cart-item__bottom > strong {
+  align-self: flex-end;
+  color: #293653;
+  font-size: .78rem;
+}
+
+/* Eliminar producto */
+.v-remove {
+  color: #b42332;
+  font-size: 1.2rem;
+}
+
+/* Totales */
+.v-total {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 0;
+  color: #65718a;
+  font-size: .8rem;
+}
+
+.v-total strong {
+  color: #293653;
+  font-size: .95rem;
+}
+
+/* Pagos mixtos */
+.v-payment-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.v-payment-grid input {
+  min-width: 0;
+}
+
+/* Botón de confirmación */
+.v-btn--full {
+  width: 100%;
+  margin-top: 8px;
+}
+
+/* Detalle de venta */
+.v-detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.v-detail-list > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  padding: 11px;
+  border: 1px solid #edf0f5;
+  border-radius: 10px;
+}
+
+.v-detail-list strong {
+  color: #293653;
+  font-size: .8rem;
+}
+
+.v-detail-list small {
+  grid-column: 1;
+  color: #8996aa;
+  font-size: .68rem;
+}
+
+.v-detail-list b {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  font-size: .78rem;
+}
+
+/* Acciones de modal */
+.v-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 16px;
+}
+
+/* Adaptación para tablets */
+@media (max-width: 850px) {
+  .v-sale-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .v-product-list {
+    max-height: 260px;
+  }
+}
+
+/* Adaptación para móviles */
+@media (max-width: 620px) {
+  .ventas__header,
+  .v-panel__head {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ventas__header .v-btn {
+    width: 100%;
+  }
+
+  .v-panel {
+    padding: 14px;
+  }
+
+  .v-filters {
+    width: 100%;
+  }
+
+  .v-filters select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .v-modal {
+    padding: 18px;
+  }
+
+  .v-payment-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .v-cart-item__bottom {
+    flex-wrap: wrap;
+  }
+}
+
+/* Detalle de venta y desglose de pagos */
+.v-modal--detail {
+  width: min(100%, 650px);
+}
+
+.v-detail-section {
+  padding-top: 13px;
+  margin-top: 13px;
+  border-top: 1px solid #edf0f5;
+}
+
+.v-detail-section h3 {
+  margin: 0 0 10px;
+  color: #293653;
+  font-size: .82rem;
+  font-weight: 800;
+}
+
+.v-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.v-detail-meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #f8f9fc;
+}
+
+.v-detail-meta small {
+  color: #8996aa;
+  font-size: .68rem;
+}
+
+.v-detail-meta strong {
+  color: #293653;
+  font-size: .76rem;
+  font-weight: 700;
+}
+
+/* Total general */
+.v-total--grand {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid #edf0f5;
+}
+
+.v-total--grand strong {
+  font-size: 1.05rem;
+}
+
+/* Desglose de pagos */
+.v-payment-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.v-payment-breakdown > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border: 1px solid #e8ecf3;
+  border-radius: 9px;
+  color: #65718a;
+  font-size: .78rem;
+}
+
+.v-payment-breakdown strong {
+  color: #293653;
+}
+
+/* Observaciones de venta */
+.v-detail-observations {
+  padding: 10px;
+  border-radius: 9px;
+  background: #f8f9fc;
+  color: #65718a;
+  font-size: .78rem;
+  white-space: pre-wrap;
+}
+
+/* Adaptación del detalle */
+@media (max-width: 520px) {
+  .v-detail-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .v-modal--detail {
+    padding: 18px;
+  }
+}
+
+/* Selector de cliente en el registro de ventas */
+.v-selected-client {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -3px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid #dce5f5;
+  border-radius: 10px;
+  background: #f7f9ff;
+}
+
+.v-selected-client strong {
+  color: #293653;
+  font-size: .78rem;
+}
+
+.v-selected-client small {
+  color: #778399;
+  font-size: .68rem;
+}

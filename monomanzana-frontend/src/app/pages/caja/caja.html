@@ -1,0 +1,502 @@
+<div class="caja">
+  <header class="caja__head">
+    <div>
+      <h1 class="caja__title">Caja</h1>
+      <p class="caja__subtitle">Administra aperturas, movimientos y cierres de caja.</p>
+    </div>
+
+    <button class="caja__button caja__button--light" type="button" (click)="recargar()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M20 7v5h-5M4 17v-5h5" />
+        <path d="M5.6 9a7 7 0 0 1 11.8-2L20 12M4 12l2.6 5a7 7 0 0 0 11.8-2" />
+      </svg>
+      Actualizar
+    </button>
+  </header>
+
+  <nav class="caja__tabs" aria-label="Secciones de caja">
+    <button
+      type="button"
+      [class.caja__tab--active]="pestana() === 'actual'"
+      (click)="cambiarPestana('actual')">
+      Mi caja
+    </button>
+    <button
+      type="button"
+      [class.caja__tab--active]="pestana() === 'historial'"
+      (click)="cambiarPestana('historial')">
+      Historial de sesiones
+    </button>
+  </nav>
+
+  @if (mensajeExito()) {
+    <div class="caja__alert caja__alert--success">
+      <span>{{ mensajeExito() }}</span>
+      <button type="button" aria-label="Cerrar mensaje" (click)="mensajeExito.set('')">×</button>
+    </div>
+  }
+
+  @if (error()) {
+    <div class="caja__alert caja__alert--error">
+      <span>{{ error() }}</span>
+      <button type="button" (click)="recargar()">Reintentar</button>
+    </div>
+  }
+
+  @if (pestana() === 'actual') {
+    @if (cargando()) {
+      <div class="caja__state">
+        <span class="caja__spinner"></span>
+        <span>Consultando sesión de caja...</span>
+      </div>
+    } @else if (sesion(); as actual) {
+      <section class="caja__session-head">
+        <div>
+          <span class="caja__eyebrow">SESIÓN ACTUAL</span>
+          <h2>Caja #{{ actual.id }}</h2>
+          <p>Abierta el {{ actual.apertura_at | date:'dd/MM/yyyy, HH:mm' }}</p>
+        </div>
+        <span class="caja__status caja__status--open">
+          <span></span> Caja abierta
+        </span>
+      </section>
+
+      <section class="caja__metrics">
+        <article class="caja__metric">
+          <span class="caja__metric-label">Fondo inicial</span>
+          <strong>{{ formatoMonto(actual.monto_apertura) | currency:'S/':'symbol':'1.2-2' }}</strong>
+          <small>Dinero registrado al abrir la caja</small>
+        </article>
+        <article class="caja__metric">
+          <span class="caja__metric-label">Ingresos en efectivo</span>
+          <strong class="caja__positive">{{ ingresosEfectivo() | currency:'S/':'symbol':'1.2-2' }}</strong>
+          <small>Solo dinero recibido en efectivo</small>
+        </article>
+        <article class="caja__metric">
+          <span class="caja__metric-label">Egresos en efectivo</span>
+          <strong class="caja__negative">{{ egresosEfectivo() | currency:'S/':'symbol':'1.2-2' }}</strong>
+          <small>Solo salidas de efectivo</small>
+        </article>
+        <article class="caja__metric caja__metric--highlight">
+          <span class="caja__metric-label">Efectivo esperado</span>
+          <strong>{{ montoEsperado() | currency:'S/':'symbol':'1.2-2' }}</strong>
+          <small>Saldo físico calculado por el backend</small>
+        </article>
+      </section>
+
+      <section class="caja__panel caja__payment-summary">
+        <div class="caja__panel-head">
+          <div>
+            <h3>Resumen por medio de pago</h3>
+            <p>Ingresos, egresos y saldo neto de cada medio en esta sesión.</p>
+          </div>
+        </div>
+
+        <div class="caja__payment-grid">
+          @for (resumen of resumenMediosPago(); track resumen.medio) {
+            <article class="caja__payment-card" [class.caja__payment-card--cash]="resumen.medio === 'efectivo'">
+              <div class="caja__payment-card-head">
+                <span class="caja__payment-dot" [class.caja__payment-dot--cash]="resumen.medio === 'efectivo'" [class.caja__payment-dot--card]="resumen.medio === 'tarjeta'" [class.caja__payment-dot--transfer]="resumen.medio === 'transferencia'"></span>
+                <h4>{{ resumen.etiqueta }}</h4>
+              </div>
+              <div class="caja__payment-line">
+                <span>Ingresos</span>
+                <strong class="caja__positive">{{ resumen.ingresos | currency:'S/':'symbol':'1.2-2' }}</strong>
+              </div>
+              <div class="caja__payment-line">
+                <span>Egresos</span>
+                <strong class="caja__negative">{{ resumen.egresos | currency:'S/':'symbol':'1.2-2' }}</strong>
+              </div>
+              <div class="caja__payment-net">
+                <span>Saldo neto</span>
+                <strong>{{ resumen.neto | currency:'S/':'symbol':'1.2-2' }}</strong>
+              </div>
+            </article>
+          }
+        </div>
+        <p class="caja__payment-note">
+          El efectivo esperado incluye el fondo inicial y únicamente los movimientos en efectivo.
+          Los pagos con tarjeta y transferencia se muestran por separado.
+        </p>
+      </section>
+
+      <section class="caja__actions">
+        <div>
+          <h3>Operaciones de caja</h3>
+          <p>Registra movimientos manuales o realiza el cierre de la sesión.</p>
+        </div>
+        <div class="caja__actions-buttons">
+          <button class="caja__button caja__button--primary" type="button" (click)="abrirModal('movimiento')">
+            <span>＋</span> Registrar movimiento
+          </button>
+          <button class="caja__button caja__button--danger" type="button" (click)="abrirModal('cerrar')">
+            Cerrar caja
+          </button>
+        </div>
+      </section>
+
+      <section class="caja__panel">
+        <div class="caja__panel-head caja__panel-head--wrap">
+          <div>
+            <h3>Movimientos de la sesión</h3>
+            <p>Consulta cada ingreso y egreso con su medio de pago.</p>
+          </div>
+          <span class="caja__count">{{ movimientosFiltrados().length }} de {{ movimientos().length }} movimientos</span>
+        </div>
+
+        <div class="caja__filters">
+          <label class="caja__filter">
+            <span>Tipo</span>
+            <select
+              class="caja__select"
+              [ngModel]="filtroTipo()"
+              (ngModelChange)="cambiarFiltroTipo($event)"
+              name="filtro_tipo_movimiento">
+              <option value="">Todos</option>
+              <option value="ingreso">Ingresos</option>
+              <option value="egreso">Egresos</option>
+            </select>
+          </label>
+          <label class="caja__filter">
+            <span>Medio de pago</span>
+            <select
+              class="caja__select"
+              [ngModel]="filtroMedioPago()"
+              (ngModelChange)="cambiarFiltroMedioPago($event)"
+              name="filtro_medio_pago">
+              <option value="">Todos los medios</option>
+              @for (medio of opcionesMedioPago; track medio.value) {
+                <option [value]="medio.value">{{ medio.label }}</option>
+              }
+            </select>
+          </label>
+          @if (filtroTipo() || filtroMedioPago()) {
+            <button class="caja__link-button" type="button" (click)="limpiarFiltrosMovimientos()">
+              Limpiar filtros
+            </button>
+          }
+        </div>
+
+        @if (movimientos().length === 0) {
+          <div class="caja__empty caja__empty--compact">
+            <span class="caja__empty-icon">↔</span>
+            <strong>Aún no hay movimientos</strong>
+            <p>Los movimientos aparecerán aquí cuando se registren ventas o ajustes manuales.</p>
+          </div>
+        } @else if (movimientosFiltrados().length === 0) {
+          <div class="caja__empty caja__empty--compact">
+            <strong>No hay movimientos con esos filtros</strong>
+            <p>Cambia el tipo o el medio de pago para ver otros registros.</p>
+          </div>
+        } @else {
+          <div class="caja__table-wrap">
+            <table class="caja__table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Concepto</th>
+                  <th>Medio de pago</th>
+                  <th>Tipo</th>
+                  <th class="caja__align-right">Monto</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (mov of movimientosFiltrados(); track mov.id) {
+                  <tr>
+                    <td class="caja__muted">{{ mov.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td>
+                      <strong class="caja__concept">{{ mov.concepto }}</strong>
+                      @if (mov.referencia_venta_id) {
+                        <small class="caja__subline">Venta #{{ mov.referencia_venta_id }}</small>
+                      }
+                    </td>
+                    <td>
+                      <span class="caja__payment-badge" [ngClass]="claseMedioPago(mov.medio_pago)">
+                        {{ nombreMedioPago(mov.medio_pago) }}
+                      </span>
+                    </td>
+                    <td>
+                      <span
+                        class="caja__type"
+                        [class.caja__type--income]="mov.tipo === 'ingreso'"
+                        [class.caja__type--expense]="mov.tipo === 'egreso'">
+                        {{ mov.tipo === 'ingreso' ? 'Ingreso' : 'Egreso' }}
+                      </span>
+                    </td>
+                    <td class="caja__align-right caja__amount"
+                      [class.caja__positive]="mov.tipo === 'ingreso'"
+                      [class.caja__negative]="mov.tipo === 'egreso'">
+                      {{ mov.tipo === 'ingreso' ? '+' : '−' }}
+                      {{ formatoMonto(mov.monto) | currency:'S/':'symbol':'1.2-2' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    } @else {
+      <section class="caja__empty caja__empty--main">
+        <span class="caja__empty-icon">▣</span>
+        <h2>No tienes una caja abierta</h2>
+        <p>Abre una sesión para registrar ventas y movimientos de efectivo.</p>
+        <button class="caja__button caja__button--primary" type="button" (click)="abrirModal('abrir')">
+          Abrir caja
+        </button>
+      </section>
+    }
+  } @else {
+    <section class="caja__panel">
+      <div class="caja__panel-head caja__panel-head--wrap">
+        <div>
+          <h2>Historial de sesiones</h2>
+          <p>Consulta las aperturas, cierres y diferencias registradas.</p>
+        </div>
+        <select class="caja__select" [(ngModel)]="filtroEstado" (change)="aplicarFiltroHistorial()">
+          <option value="">Todos los estados</option>
+          <option value="abierta">Abiertas</option>
+          <option value="cerrada">Cerradas</option>
+        </select>
+      </div>
+
+      @if (cargandoHistorial()) {
+        <div class="caja__state">
+          <span class="caja__spinner"></span>
+          <span>Cargando historial...</span>
+        </div>
+      } @else if (sesiones().length === 0) {
+        <div class="caja__empty caja__empty--compact">
+          <span class="caja__empty-icon">◷</span>
+          <strong>No hay sesiones para mostrar</strong>
+          <p>Cuando se abran o cierren cajas, aparecerán en este historial.</p>
+        </div>
+      } @else {
+        <div class="caja__table-wrap">
+          <table class="caja__table">
+            <thead>
+              <tr>
+                <th>Sesión</th>
+                <th>Usuario</th>
+                <th>Apertura</th>
+                <th>Cierre</th>
+                <th>Estado</th>
+                <th class="caja__align-right">Diferencia</th>
+                <th>Detalle</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of sesiones(); track item.id) {
+                <tr>
+                  <td><strong>#{{ item.id }}</strong></td>
+                  <td>{{ item.usuario ?? ('Usuario #' + item.usuario_id) }}</td>
+                  <td class="caja__muted">{{ item.apertura_at | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td class="caja__muted">
+                    {{ item.cierre_at ? (item.cierre_at | date:'dd/MM/yyyy HH:mm') : '—' }}
+                  </td>
+                  <td>
+                    <span
+                      class="caja__status"
+                      [class.caja__status--open]="item.estado === 'abierta'"
+                      [class.caja__status--closed]="item.estado === 'cerrada'">
+                      {{ mensajeEstado(item.estado) }}
+                    </span>
+                  </td>
+                  <td class="caja__align-right">
+                    {{ item.diferencia === null || item.diferencia === undefined
+                      ? '—'
+                      : (formatoMonto(item.diferencia) | currency:'S/':'symbol':'1.2-2') }}
+                  </td>
+                  <td>
+                    <button class="caja__link-button" type="button" (click)="verDetalle(item)">
+                      Ver detalle
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    @if (detalleSeleccionado(); as detalle) {
+      <section class="caja__panel caja__detail">
+        <div class="caja__panel-head">
+          <div>
+            <h3>Detalle de sesión #{{ detalle.id }}</h3>
+            <p>{{ detalle.usuario ?? ('Usuario #' + detalle.usuario_id) }}</p>
+          </div>
+          <button class="caja__button caja__button--light" type="button" (click)="limpiarDetalle()">
+            Cerrar detalle
+          </button>
+        </div>
+
+        <div class="caja__detail-summary">
+          <div><span>Apertura</span><strong>{{ formatoMonto(detalle.monto_apertura) | currency:'S/':'symbol':'1.2-2' }}</strong></div>
+          <div><span>Monto esperado</span><strong>{{ formatoMonto(detalle.monto_esperado) | currency:'S/':'symbol':'1.2-2' }}</strong></div>
+          <div><span>Monto de cierre</span><strong>{{ detalle.monto_cierre === null || detalle.monto_cierre === undefined ? '—' : (formatoMonto(detalle.monto_cierre) | currency:'S/':'symbol':'1.2-2') }}</strong></div>
+          <div><span>Diferencia</span><strong>{{ detalle.diferencia === null || detalle.diferencia === undefined ? '—' : (formatoMonto(detalle.diferencia) | currency:'S/':'symbol':'1.2-2') }}</strong></div>
+        </div>
+
+        <div class="caja__detail-payments">
+          <h4>Resumen por medio de pago</h4>
+          <div class="caja__payment-grid">
+            @for (resumen of resumenDe(detalle.movimientos); track resumen.medio) {
+              <article class="caja__payment-card">
+                <div class="caja__payment-card-head">
+                  <span class="caja__payment-dot" [class.caja__payment-dot--cash]="resumen.medio === 'efectivo'" [class.caja__payment-dot--card]="resumen.medio === 'tarjeta'" [class.caja__payment-dot--transfer]="resumen.medio === 'transferencia'"></span>
+                  <h4>{{ resumen.etiqueta }}</h4>
+                </div>
+                <div class="caja__payment-line">
+                  <span>Ingresos</span>
+                  <strong class="caja__positive">{{ resumen.ingresos | currency:'S/':'symbol':'1.2-2' }}</strong>
+                </div>
+                <div class="caja__payment-line">
+                  <span>Egresos</span>
+                  <strong class="caja__negative">{{ resumen.egresos | currency:'S/':'symbol':'1.2-2' }}</strong>
+                </div>
+                <div class="caja__payment-net">
+                  <span>Saldo neto</span>
+                  <strong>{{ resumen.neto | currency:'S/':'symbol':'1.2-2' }}</strong>
+                </div>
+              </article>
+            }
+          </div>
+        </div>
+
+        @if (detalle.movimientos.length === 0) {
+          <p class="caja__detail-empty">Esta sesión no tiene movimientos registrados.</p>
+        } @else {
+          <div class="caja__table-wrap">
+            <table class="caja__table">
+              <thead>
+                <tr><th>Fecha</th><th>Concepto</th><th>Medio de pago</th><th>Tipo</th><th class="caja__align-right">Monto</th></tr>
+              </thead>
+              <tbody>
+                @for (mov of detalle.movimientos; track mov.id) {
+                  <tr>
+                    <td class="caja__muted">{{ mov.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td>{{ mov.concepto }}</td>
+                    <td>
+                      <span class="caja__payment-badge" [ngClass]="claseMedioPago(mov.medio_pago)">
+                        {{ nombreMedioPago(mov.medio_pago) }}
+                      </span>
+                    </td>
+                    <td>{{ mov.tipo === 'ingreso' ? 'Ingreso' : 'Egreso' }}</td>
+                    <td class="caja__align-right">{{ formatoMonto(mov.monto) | currency:'S/':'symbol':'1.2-2' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>
+
+@if (modal()) {
+  <div class="caja__overlay" (click)="cerrarModal()">
+    <section class="caja__modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      @if (modal() === 'abrir') {
+        <div class="caja__modal-head">
+          <div><span class="caja__eyebrow">NUEVA SESIÓN</span><h2>Abrir caja</h2></div>
+          <button type="button" class="caja__modal-close" (click)="cerrarModal()">×</button>
+        </div>
+        <form (ngSubmit)="abrirCaja()">
+          <label class="caja__field">
+            <span>Monto de apertura (S/)</span>
+            <input type="number" min="0" step="0.01" name="monto_apertura" [(ngModel)]="formAbrir.monto_apertura" required />
+          </label>
+          <label class="caja__field">
+            <span>Observaciones <small>(opcional)</small></span>
+            <textarea rows="3" name="observaciones_apertura" [(ngModel)]="formAbrir.observaciones" placeholder="Detalle del fondo inicial..."></textarea>
+          </label>
+          @if (errorModal()) { <p class="caja__form-error">{{ errorModal() }}</p> }
+          <div class="caja__modal-actions">
+            <button class="caja__button caja__button--light" type="button" (click)="cerrarModal()">Cancelar</button>
+            <button class="caja__button caja__button--primary" type="submit" [disabled]="guardando()">
+              {{ guardando() ? 'Abriendo...' : 'Confirmar apertura' }}
+            </button>
+          </div>
+        </form>
+      }
+
+      @if (modal() === 'movimiento') {
+        <div class="caja__modal-head">
+          <div><span class="caja__eyebrow">REGISTRO MANUAL</span><h2>Nuevo movimiento</h2></div>
+          <button type="button" class="caja__modal-close" (click)="cerrarModal()">×</button>
+        </div>
+        <form (ngSubmit)="guardarMovimiento()">
+          <label class="caja__field">
+            <span>Tipo de movimiento</span>
+            <select name="tipo_movimiento" [(ngModel)]="formMovimiento.tipo">
+              <option value="ingreso">Ingreso</option>
+              <option value="egreso">Egreso</option>
+            </select>
+          </label>
+          <label class="caja__field">
+            <span>Medio de pago</span>
+            <select name="medio_pago_movimiento" [(ngModel)]="formMovimiento.medio_pago" required>
+              @for (medio of opcionesMedioPago; track medio.value) {
+                <option [value]="medio.value">{{ medio.label }}</option>
+              }
+            </select>
+            <small>Elige dónde se registra el ingreso o egreso.</small>
+          </label>
+          <label class="caja__field">
+            <span>Monto (S/)</span>
+            <input type="number" min="0.01" step="0.01" name="monto_movimiento" [(ngModel)]="formMovimiento.monto" required />
+          </label>
+          <label class="caja__field">
+            <span>Concepto</span>
+            <input type="text" maxlength="180" name="concepto" [(ngModel)]="formMovimiento.concepto" placeholder="Ej. Compra de útiles, movilidad..." required />
+          </label>
+          @if (errorModal()) { <p class="caja__form-error">{{ errorModal() }}</p> }
+          <div class="caja__modal-actions">
+            <button class="caja__button caja__button--light" type="button" (click)="cerrarModal()">Cancelar</button>
+            <button class="caja__button caja__button--primary" type="submit" [disabled]="guardando()">
+              {{ guardando() ? 'Guardando...' : 'Registrar movimiento' }}
+            </button>
+          </div>
+        </form>
+      }
+
+      @if (modal() === 'cerrar') {
+        <div class="caja__modal-head">
+          <div><span class="caja__eyebrow">FINALIZAR SESIÓN</span><h2>Cerrar caja</h2></div>
+          <button type="button" class="caja__modal-close" (click)="cerrarModal()">×</button>
+        </div>
+        <div class="caja__expected">
+          <div>
+            <span>Efectivo esperado según el sistema</span>
+            <small>Incluye apertura, ingresos y egresos en efectivo.</small>
+          </div>
+          <strong>{{ montoEsperado() | currency:'S/':'symbol':'1.2-2' }}</strong>
+        </div>
+        <p class="caja__close-note">
+          Ingresa únicamente el efectivo contado físicamente. Los pagos con tarjeta y transferencia
+          se consultan por separado y no forman parte del monto contado.
+        </p>
+        <form (ngSubmit)="cerrarCaja()">
+          <label class="caja__field">
+            <span>Monto contado al cierre (S/)</span>
+            <input type="number" min="0" step="0.01" name="monto_cierre" [(ngModel)]="formCerrar.monto_cierre" required />
+          </label>
+          <label class="caja__field">
+            <span>Observaciones <small>(opcional)</small></span>
+            <textarea rows="3" name="observaciones_cierre" [(ngModel)]="formCerrar.observaciones" placeholder="Anota alguna diferencia o incidencia..."></textarea>
+          </label>
+          @if (errorModal()) { <p class="caja__form-error">{{ errorModal() }}</p> }
+          <div class="caja__modal-actions">
+            <button class="caja__button caja__button--light" type="button" (click)="cerrarModal()">Cancelar</button>
+            <button class="caja__button caja__button--danger" type="submit" [disabled]="guardando()">
+              {{ guardando() ? 'Cerrando...' : 'Confirmar cierre' }}
+            </button>
+          </div>
+        </form>
+      }
+    </section>
+  </div>
+}

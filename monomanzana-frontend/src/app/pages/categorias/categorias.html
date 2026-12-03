@@ -1,0 +1,114 @@
+<section class="cat">
+  <header class="cat__header">
+    <div>
+      <h1>Categorías</h1>
+      <p>Organiza los productos de tu catálogo MonoManzana.</p>
+    </div>
+    @if (puedeEditar()) {
+      <button type="button" class="cat-btn cat-btn--primary" (click)="abrirCrear()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Nueva categoría
+      </button>
+    }
+  </header>
+
+  <nav class="cat__nav" aria-label="Módulos del catálogo">
+    <a routerLink="/productos">Productos</a>
+    <a routerLink="/categorias" class="cat__nav-active" aria-current="page">Categorías</a>
+    <a routerLink="/modelos">Modelos iPhone</a>
+    <a routerLink="/variantes">Variantes</a>
+  </nav>
+
+  <div class="cat__stats">
+    <div class="cat__stat"><span>Total de categorías</span><strong>{{ categorias().length }}</strong></div>
+    <div class="cat__stat"><span>Activas</span><strong>{{ totalActivas() }}</strong></div>
+    <div class="cat__stat"><span>Inactivas</span><strong>{{ totalInactivas() }}</strong></div>
+  </div>
+
+  @if (aviso()) {
+    <div class="cat__notice" role="status">{{ aviso() }} <button type="button" (click)="aviso.set('')" aria-label="Cerrar aviso">×</button></div>
+  }
+
+  <div class="cat__filters">
+    <label class="cat__search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="search" aria-label="Buscar categorías" placeholder="Buscar por nombre o descripción..." [ngModel]="busqueda" (ngModelChange)="actualizarBusqueda($event)" />
+    </label>
+    <select aria-label="Filtrar por estado" [ngModel]="filtroEstado" (ngModelChange)="actualizarFiltro($event)">
+      <option value="">Todos los estados</option>
+      <option value="true">Activas</option>
+      <option value="false">Inactivas</option>
+    </select>
+    @if (busqueda || filtroEstado) {
+      <button type="button" class="cat-btn cat-btn--outline" (click)="limpiarFiltros()">Limpiar</button>
+    }
+  </div>
+
+  @if (cargando()) {
+    <div class="cat__empty">Cargando categorías...</div>
+  } @else if (error() && categorias().length === 0) {
+    <div class="cat__empty cat__empty--error" role="alert">{{ error() }} <button type="button" class="cat-btn cat-btn--outline" (click)="cargar()">Reintentar</button></div>
+  } @else {
+    @if (error()) { <div class="cat__error" role="alert">{{ error() }}</div> }
+    <div class="cat__table-scroll">
+      <table class="cat__table">
+        <thead>
+          <tr>
+            <th>Categoría</th>
+            <th>Descripción</th>
+            <th>Estado</th>
+            @if (puedeEditar()) { <th class="cat__acciones">Acciones</th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (c of categoriasFiltradas(); track c.id) {
+            <tr [class.cat__inactive]="!c.activo">
+              <td><span class="cat__name">{{ c.nombre }}</span></td>
+              <td class="cat__description">{{ c.descripcion || 'Sin descripción' }}</td>
+              <td><span class="cat__badge" [class.cat__badge--inactive]="!c.activo">{{ c.activo ? 'Activa' : 'Inactiva' }}</span></td>
+              @if (puedeEditar()) {
+                <td class="cat__acciones">
+                  <button type="button" class="cat__icon" title="Editar categoría" [attr.aria-label]="'Editar ' + c.nombre" (click)="abrirEditar(c)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
+                  </button>
+                  <button type="button" class="cat__icon" [class.cat__icon--danger]="c.activo" [class.cat__icon--success]="!c.activo" [title]="c.activo ? 'Desactivar categoría' : 'Activar categoría'" [attr.aria-label]="(c.activo ? 'Desactivar ' : 'Activar ') + c.nombre" [disabled]="cambiandoId() !== null" (click)="cambiarEstado(c)">
+                    @if (c.activo) {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.58 10.59a2 2 0 0 0 2.83 2.82"/><path d="M9.88 5.09A10.9 10.9 0 0 1 12 4.9c5 0 9 4.1 10 7.1a13.3 13.3 0 0 1-3.17 4.6"/><path d="M6.61 6.61C4.43 8.04 2.79 10.05 2 12c1 3 5 7.1 10 7.1 1.34 0 2.63-.3 3.8-.84"/></svg>
+                    } @else {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.64-7 10-7 10 7 10 7-3.64 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    }
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr><td [attr.colspan]="puedeEditar() ? 4 : 3" class="cat__empty-cell">No se encontraron categorías.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="cat__footer">{{ categoriasFiltradas().length }} categoría(s) encontrada(s)</div>
+  }
+</section>
+
+@if (modal()) {
+  <div class="cat__overlay" (click)="cerrarModal()">
+    <section class="cat__modal" role="dialog" aria-modal="true" aria-labelledby="cat-modal-title" (click)="$event.stopPropagation()">
+      <header class="cat__modal-head">
+        <h2 id="cat-modal-title">{{ modal() === 'crear' ? 'Nueva categoría' : 'Editar categoría' }}</h2>
+        <button type="button" class="cat__close" (click)="cerrarModal()" [disabled]="guardando()" aria-label="Cerrar">×</button>
+      </header>
+      @if (errorModal()) { <div class="cat__error" role="alert">{{ errorModal() }}</div> }
+      <form (ngSubmit)="guardar()" class="cat__form" novalidate>
+        <label for="cat-nombre">Nombre <span>*</span></label>
+        <input id="cat-nombre" name="nombre" type="text" maxlength="100" [(ngModel)]="form.nombre" [disabled]="guardando()" placeholder="Escriba un nombre" autocomplete="off" />
+        <label for="cat-descripcion">Descripción</label>
+        <textarea id="cat-descripcion" name="descripcion" [(ngModel)]="form.descripcion" [disabled]="guardando()" rows="3" placeholder="Descripción opcional de la categoría"></textarea>
+        <div class="cat__modal-actions">
+          <button type="button" class="cat-btn cat-btn--outline" (click)="cerrarModal()" [disabled]="guardando()">Cancelar</button>
+          <button type="submit" class="cat-btn cat-btn--primary" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : (modal() === 'crear' ? 'Crear categoría' : 'Guardar cambios') }}</button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

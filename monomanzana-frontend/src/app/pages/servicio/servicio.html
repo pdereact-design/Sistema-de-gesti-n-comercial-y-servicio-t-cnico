@@ -1,0 +1,289 @@
+<div class="st">
+  <header class="st__header">
+    <div>
+      <span class="st__eyebrow">GESTIÓN DE REPARACIONES</span>
+      <h1>Servicio Técnico</h1>
+      <p>Administra las órdenes y realiza el seguimiento de las reparaciones.</p>
+    </div>
+    <button class="st-btn st-btn--primary" type="button" [disabled]="!puedeCrear()" (click)="abrirFormulario()">＋ Nueva orden</button>
+  </header>
+
+  @if (aviso()) { <div class="st-alert st-alert--success">{{ aviso() }}</div> }
+  @if (error() && !mostrarFormulario()) { <div class="st-alert st-alert--error">{{ error() }}</div> }
+
+  <section class="st__stats">
+    <article><span>Total de órdenes</span><strong>{{ totalOrdenes() }}</strong></article>
+    <article><span>En proceso</span><strong>{{ ordenesPendientes() }}</strong></article>
+    <article><span>Listas para entregar</span><strong>{{ ordenesListas() }}</strong></article>
+    <article><span>Entregadas</span><strong>{{ ordenesEntregadas() }}</strong></article>
+  </section>
+
+  <section class="st-panel">
+    <div class="st-panel__head">
+      <div><h2>Órdenes de servicio</h2><p>Consulta los detalles o gestiona cada reparación.</p></div>
+      <button class="st-btn st-btn--light" type="button" (click)="cargarOrdenes()">Actualizar lista</button>
+    </div>
+
+    <div class="st-filters">
+      <input type="search" placeholder="Buscar orden, cliente o modelo..." [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)">
+      <select [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+        <option value="">Todos los estados</option>
+        <option value="recibido">Recibido</option><option value="diagnostico">Diagnóstico</option>
+        <option value="en_reparacion">En reparación</option><option value="esperando_repuesto">Esperando repuesto</option>
+        <option value="listo">Listo</option><option value="entregado">Entregado</option><option value="cancelado">Cancelado</option>
+      </select>
+      <select [ngModel]="filtroPrioridad()" (ngModelChange)="filtroPrioridad.set($event)">
+        <option value="">Todas las prioridades</option><option value="baja">Baja</option><option value="normal">Normal</option>
+        <option value="alta">Alta</option><option value="urgente">Urgente</option>
+      </select>
+      <button class="st-btn st-btn--light" type="button" (click)="limpiarFiltros()">Limpiar</button>
+    </div>
+
+    @if (cargando()) {
+      <div class="st-state">Cargando órdenes...</div>
+    } @else {
+      <div class="st-table-wrap">
+        <table class="st-table">
+          <thead><tr><th>N.º Orden</th><th>Cliente</th><th>Equipo</th><th>Problema reportado</th><th>Técnico</th><th>Prioridad</th><th>Estado</th><th>Total</th><th>Fecha</th><th>Acciones</th></tr></thead>
+          <tbody>
+            @for (orden of ordenesFiltradas(); track orden.id) {
+              <tr>
+                <td class="st-code">{{ orden.numero_orden }}</td>
+                <td>{{ nombreCliente(orden) }}</td>
+                <td>{{ orden.modelo || '—' }}</td>
+                <td class="st-problem">{{ orden.problema_reportado }}</td>
+                <td>{{ orden.tecnico || 'Sin asignar' }}</td>
+                <td><span class="st-priority" [class.st-priority--low]="orden.prioridad === 'baja'" [class.st-priority--high]="orden.prioridad === 'alta'" [class.st-priority--urgent]="orden.prioridad === 'urgente'">{{ etiquetaPrioridad(orden.prioridad) }}</span></td>
+                <td><span class="st-status" [class.st-status--ready]="orden.estado === 'listo'" [class.st-status--done]="orden.estado === 'entregado'" [class.st-status--off]="orden.estado === 'cancelado'">{{ etiquetaEstado(orden.estado) }}</span></td>
+                <td class="st-money">S/ {{ formatoPrecio(orden.total) }}</td>
+                <td>{{ formatoFecha(orden.created_at) }}</td>
+                <td class="st-actions">
+                  <button class="st-btn st-btn--small st-btn--light" type="button" (click)="verDetalle(orden)">Ver detalles</button>
+                  @if (orden.estado !== 'entregado' && orden.estado !== 'cancelado') {
+                    <button class="st-btn st-btn--small st-btn--primary" type="button" [disabled]="!puedeAbrirGestion(orden)" (click)="abrirGestion(orden)">Actualizar</button>
+                  }
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="10" class="st-empty">No se encontraron órdenes de servicio.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+      <div class="st-footer">Mostrando {{ ordenesFiltradas().length }} órdenes.</div>
+    }
+  </section>
+</div>
+
+@if (cargandoDetalle()) {
+  <div class="st-overlay"><section class="st-modal"><div class="st-state">Cargando orden...</div></section></div>
+}
+
+@if (mostrarDetalle() && ordenSeleccionada(); as orden) {
+  <div class="st-overlay" (click)="cerrarDetalle()">
+    <section class="st-modal" (click)="$event.stopPropagation()">
+      <header class="st-modal__head"><div><span class="st__eyebrow">DETALLE DE ORDEN</span><h2>{{ orden.numero_orden }}</h2><p>{{ formatoFecha(orden.created_at) }}</p></div><button class="st-close" type="button" (click)="cerrarDetalle()">×</button></header>
+      <div class="st-detail-grid">
+        <div><small>Cliente</small><strong>{{ nombreCliente(orden) }}</strong></div><div><small>Equipo</small><strong>{{ orden.modelo || 'No especificado' }}</strong></div>
+        <div><small>IMEI</small><strong>{{ orden.imei || '—' }}</strong></div><div><small>Técnico</small><strong>{{ orden.tecnico || 'Sin asignar' }}</strong></div>
+        <div><small>Estado</small><strong>{{ etiquetaEstado(orden.estado) }}</strong></div><div><small>Prioridad</small><strong>{{ etiquetaPrioridad(orden.prioridad) }}</strong></div>
+      </div>
+      <div class="st-detail-section"><h3>Condición de ingreso</h3><p>{{ orden.condicion_entrada || 'Sin información registrada.' }}</p></div>
+      <div class="st-detail-section"><h3>Problema reportado</h3><p>{{ orden.problema_reportado }}</p></div>
+      <div class="st-detail-section"><h3>Diagnóstico</h3><p>{{ orden.diagnostico || 'Pendiente de diagnóstico.' }}</p></div>
+      <div class="st-detail-section"><h3>Trabajo realizado</h3><p>{{ orden.trabajo_realizado || 'Sin trabajo registrado.' }}</p></div>
+      <div class="st-detail-section"><h3>Repuestos utilizados</h3>
+        @for (r of orden.repuestos; track r.id) { <div class="st-detail-item"><span>{{ r.producto }} × {{ r.cantidad }}</span><strong>S/ {{ formatoPrecio(r.subtotal) }}</strong></div> }
+        @empty { <p>No se han registrado repuestos.</p> }
+      </div>
+      <div class="st-detail-section"><div class="st-detail-item"><span>Repuestos</span><strong>S/ {{ formatoPrecio(orden.costo_repuestos) }}</strong></div><div class="st-detail-item"><span>Mano de obra</span><strong>S/ {{ formatoPrecio(orden.costo_mano_obra) }}</strong></div><div class="st-detail-item st-detail-total"><span>Total</span><strong>S/ {{ formatoPrecio(orden.total) }}</strong></div></div>
+      @if (orden.cobrado) {
+        <div class="st-detail-section">
+          <h3>Pago registrado</h3>
+          <div class="st-detail-item"><span>Método de pago</span><strong>{{ orden.metodo_pago || '—' }}</strong></div>
+          @if (orden.monto_efectivo) { <div class="st-detail-item"><span>Efectivo</span><strong>S/ {{ formatoPrecio(orden.monto_efectivo) }}</strong></div> }
+          @if (orden.monto_tarjeta) { <div class="st-detail-item"><span>Tarjeta</span><strong>S/ {{ formatoPrecio(orden.monto_tarjeta) }}</strong></div> }
+          @if (orden.monto_transferencia) { <div class="st-detail-item"><span>Transferencia</span><strong>S/ {{ formatoPrecio(orden.monto_transferencia) }}</strong></div> }
+          <div class="st-detail-item"><span>Entrega</span><strong>Registrada</strong></div>
+        </div>
+      }
+      @if (orden.observaciones) { <div class="st-detail-section"><h3>Observaciones</h3><p>{{ orden.observaciones }}</p></div> }
+      <div class="st-modal__actions"><button class="st-btn st-btn--light" type="button" (click)="cerrarDetalle()">Cerrar</button></div>
+    </section>
+  </div>
+}
+
+@if (mostrarGestion() && ordenSeleccionada(); as orden) {
+  <div class="st-overlay" (click)="cerrarGestion()">
+    <section class="st-modal st-modal--wide" (click)="$event.stopPropagation()">
+      <header class="st-modal__head"><div><span class="st__eyebrow">GESTIÓN DE ORDEN</span><h2>{{ orden.numero_orden }}</h2><p>{{ nombreCliente(orden) }} · {{ orden.modelo || 'Equipo no especificado' }}</p></div><button class="st-close" type="button" (click)="cerrarGestion()">×</button></header>
+      @if (orden.estado === 'listo') {
+        @if (errorGestion()) { <div class="st-alert st-alert--error">{{ errorGestion() }}</div> }
+        <div class="st-detail-grid">
+          <div><small>Cliente</small><strong>{{ nombreCliente(orden) }}</strong></div>
+          <div><small>Equipo</small><strong>{{ orden.modelo || 'No especificado' }}</strong></div>
+          <div><small>IMEI</small><strong>{{ orden.imei || '—' }}</strong></div>
+          <div><small>Técnico</small><strong>{{ orden.tecnico || 'Sin asignar' }}</strong></div>
+          <div><small>Estado</small><strong>{{ etiquetaEstado(orden.estado) }}</strong></div>
+          <div><small>Prioridad</small><strong>{{ etiquetaPrioridad(orden.prioridad) }}</strong></div>
+        </div>
+
+        @if (editandoOrdenLista()) {
+          <section class="st-management-card st-ready-edit">
+            <h3>Editar datos de reparación</h3>
+            <p class="st-muted">Puedes corregir el diagnóstico, el trabajo realizado, la mano de obra y las observaciones. Los repuestos no se pueden modificar cuando la orden ya está lista.</p>
+            <label>Diagnóstico<textarea rows="3" [ngModel]="diagnosticoForm().diagnostico" (ngModelChange)="actualizarDiagnosticoCampo('diagnostico', $event)"></textarea></label>
+            <label>Trabajo realizado<textarea rows="3" [ngModel]="diagnosticoForm().trabajo_realizado" (ngModelChange)="actualizarDiagnosticoCampo('trabajo_realizado', $event)"></textarea></label>
+            <label>Mano de obra (S/)<input type="number" min="0" step="0.01" [ngModel]="diagnosticoForm().costo_mano_obra" (ngModelChange)="actualizarDiagnosticoCampo('costo_mano_obra', $event)"></label>
+            <label>Observaciones<textarea rows="2" [ngModel]="diagnosticoForm().observaciones" (ngModelChange)="actualizarDiagnosticoCampo('observaciones', $event)"></textarea></label>
+            @if (puedeAsignar()) {
+              <label>Técnico responsable
+                <select [ngModel]="tecnicoEditado()" (ngModelChange)="tecnicoEditado.set($event)">
+                  <option value="">Seleccionar técnico</option>
+                  @for (t of tecnicos(); track t.id) { <option [value]="t.id">{{ t.nombre }} {{ t.apellido }}</option> }
+                </select>
+              </label>
+            }
+            <div class="st-modal__actions">
+              <button class="st-btn st-btn--light" type="button" [disabled]="guardandoGestion()" (click)="cancelarEdicionOrdenLista()">Cancelar</button>
+              <button class="st-btn st-btn--primary" type="button" [disabled]="guardandoGestion()" (click)="guardarEdicionOrdenLista()">{{ guardandoGestion() ? 'Guardando...' : 'Guardar edición' }}</button>
+            </div>
+          </section>
+        } @else {
+          <div class="st-detail-section"><h3>Condición de ingreso</h3><p>{{ orden.condicion_entrada || 'Sin información registrada.' }}</p></div>
+          <div class="st-detail-section"><h3>Problema reportado</h3><p>{{ orden.problema_reportado }}</p></div>
+          <div class="st-detail-section"><h3>Diagnóstico</h3><p>{{ orden.diagnostico || 'Sin diagnóstico registrado.' }}</p></div>
+          <div class="st-detail-section"><h3>Trabajo realizado</h3><p>{{ orden.trabajo_realizado || 'Sin trabajo registrado.' }}</p></div>
+          <div class="st-detail-section">
+            <h3>Repuestos utilizados</h3>
+            @for (r of orden.repuestos; track r.id) {
+              <div class="st-detail-item"><span>{{ r.producto }} × {{ r.cantidad }}</span><strong>S/ {{ formatoPrecio(r.subtotal) }}</strong></div>
+            } @empty {
+              <p>No se han registrado repuestos.</p>
+            }
+          </div>
+          <div class="st-detail-section">
+            <div class="st-detail-item"><span>Repuestos</span><strong>S/ {{ formatoPrecio(orden.costo_repuestos) }}</strong></div>
+            <div class="st-detail-item"><span>Mano de obra</span><strong>S/ {{ formatoPrecio(orden.costo_mano_obra) }}</strong></div>
+            <div class="st-detail-item st-detail-total"><span>Total a cobrar</span><strong>S/ {{ formatoPrecio(orden.total) }}</strong></div>
+          </div>
+          @if (orden.observaciones) {
+            <div class="st-detail-section"><h3>Observaciones</h3><p>{{ orden.observaciones }}</p></div>
+          }
+          @if (!formularioCobroAbierto()) {
+            <div class="st-ready-actions">
+              @if (puedeEditarOrdenLista()) {
+                <button class="st-btn st-btn--light" type="button" (click)="iniciarEdicionOrdenLista()">Editar</button>
+              }
+              @if (puedeCobrarOrden()) {
+                <button class="st-btn st-btn--primary" type="button" (click)="abrirFormularioCobro()">Cobrar orden</button>
+              }
+              <button class="st-btn st-btn--light" type="button" (click)="cerrarGestion()">Cerrar</button>
+            </div>
+          }
+        }
+
+        @if (formularioCobroAbierto()) {
+          <section class="st-management-card st-payment-card">
+            <h3>Registrar cobro y entregar equipo</h3>
+            <p class="st-muted">Total a cobrar: <strong>S/ {{ formatoPrecio(orden.total) }}</strong>. Se requiere una sesión de caja abierta. Al confirmar, el backend registra el pago y cambia la orden a ENTREGADO.</p>
+            <label>Método de pago
+              <select [ngModel]="metodoPago()" (ngModelChange)="metodoPago.set($event)">
+                <option value="efectivo">Efectivo</option>
+                <option value="tarjeta">Tarjeta</option>
+                <option value="transferencia">Transferencia</option>
+                <option value="mixto">Mixto</option>
+              </select>
+            </label>
+            @if (metodoPago() === 'mixto') {
+              <div class="st-inline-fields">
+                <label>Efectivo<input type="number" min="0" step="0.01" [ngModel]="montoEfectivo()" (ngModelChange)="montoEfectivo.set($event)"></label>
+                <label>Tarjeta<input type="number" min="0" step="0.01" [ngModel]="montoTarjeta()" (ngModelChange)="montoTarjeta.set($event)"></label>
+                <label>Transferencia<input type="number" min="0" step="0.01" [ngModel]="montoTransferencia()" (ngModelChange)="montoTransferencia.set($event)"></label>
+              </div>
+            }
+            <div class="st-modal__actions">
+              <button class="st-btn st-btn--light" type="button" [disabled]="guardandoGestion()" (click)="cerrarFormularioCobro()">Cancelar</button>
+              <button class="st-btn st-btn--primary" type="button" [disabled]="guardandoGestion()" (click)="cobrarOrden()">{{ guardandoGestion() ? 'Procesando cobro...' : 'Confirmar cobro y entregar' }}</button>
+            </div>
+          </section>
+        }
+      } @else {
+      @if (errorGestion()) { <div class="st-alert st-alert--error">{{ errorGestion() }}</div> }
+      <div class="st-management-grid">
+        @if (puedeGestionar() && puedeActualizarOrden()) {
+          <section class="st-management-card">
+            <h3>Actualizar estado</h3><p class="st-muted">Solo se muestran los siguientes estados permitidos.</p>
+            <label>Estado actual<select [ngModel]="estadoEditado()" (ngModelChange)="estadoEditado.set($event)"><option [value]="orden.estado">{{ etiquetaEstado(orden.estado) }} (actual)</option>@for (estado of opcionesEstado(); track estado) { <option [value]="estado">{{ etiquetaEstado(estado) }}</option> }</select></label>
+          </section>
+          <section class="st-management-card">
+            <h3>Diagnóstico y reparación</h3>
+            <label>Diagnóstico<textarea rows="3" [ngModel]="diagnosticoForm().diagnostico" (ngModelChange)="actualizarDiagnosticoCampo('diagnostico', $event)" placeholder="Describe la falla encontrada..."></textarea></label>
+            <label>Trabajo realizado<textarea rows="3" [ngModel]="diagnosticoForm().trabajo_realizado" (ngModelChange)="actualizarDiagnosticoCampo('trabajo_realizado', $event)" placeholder="Describe el trabajo realizado..."></textarea></label>
+            <label>Mano de obra (S/)<input type="number" min="0" step="0.01" [ngModel]="diagnosticoForm().costo_mano_obra" (ngModelChange)="actualizarDiagnosticoCampo('costo_mano_obra', $event)"></label>
+            <label>Observaciones<textarea rows="2" [ngModel]="diagnosticoForm().observaciones" (ngModelChange)="actualizarDiagnosticoCampo('observaciones', $event)"></textarea></label>
+          </section>
+        }
+        @if (puedeAsignar() && puedeActualizarOrden()) {
+          <section class="st-management-card"><h3>Asignar técnico</h3><label>Técnico<select [ngModel]="tecnicoEditado()" (ngModelChange)="tecnicoEditado.set($event)"><option value="">Seleccionar técnico</option>@for (t of tecnicos(); track t.id) { <option [value]="t.id">{{ t.nombre }} {{ t.apellido }}</option> }</select></label></section>
+        }
+        @if (puedeAgregarRepuestos()) {
+          <section class="st-management-card st-management-card--wide">
+            <h3>Agregar repuestos</h3><p class="st-muted">Este listado muestra únicamente productos de la categoría Repuestos con stock disponible. El precio y el descuento de inventario se procesan en el backend.</p>
+            <input class="st-search" type="search" placeholder="Buscar repuesto por nombre o SKU..." [ngModel]="busquedaRepuesto()" (ngModelChange)="busquedaRepuesto.set($event)">
+            @if (cargandoRepuestos()) { <div class="st-state">Cargando repuestos...</div> }
+            @else {
+              <label>Repuesto<select [ngModel]="varianteRepuesto()" (ngModelChange)="varianteRepuesto.set($event)"><option value="">Seleccionar repuesto</option>@for (r of repuestosFiltrados(); track r.variante_id) { <option [value]="r.variante_id">{{ r.producto }} · {{ r.sku }} · Stock: {{ r.stock }}</option> }</select></label>
+              @if (!repuestosFiltrados().length) { <p class="st-muted">No hay repuestos disponibles en esa categoría.</p> }
+              <div class="st-inline-fields"><label>Cantidad<input type="number" min="1" step="1" [ngModel]="cantidadRepuesto()" (ngModelChange)="cantidadRepuesto.set(+$event)"></label><button class="st-btn st-btn--light" type="button" [disabled]="guardandoGestion() || !varianteRepuesto() || !repuestosFiltrados().length" (click)="agregarRepuesto()">Añadir a la lista</button></div>
+            }
+            @if (repuestosPendientes().length) {
+              <div class="st-pending-parts">
+                <h4>Repuestos pendientes de guardar</h4>
+                @for (r of repuestosPendientes(); track r.variante_id) {
+                  <div class="st-pending-part">
+                    <div><strong>{{ r.producto }}</strong><small>{{ r.sku }} · Cantidad: {{ r.cantidad }}</small></div>
+                    <button class="st-link st-link--danger" type="button" [disabled]="guardandoGestion()" (click)="quitarRepuestoPendiente(r.variante_id)">Quitar</button>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        }
+      </div>
+      @if ((puedeGestionar() || puedeAsignar() || puedeAgregarRepuestos()) && puedeActualizarOrden()) {
+        <div class="st-management-save">
+          <button class="st-btn st-btn--primary" type="button"
+            [disabled]="guardandoGestion() || !hayCambiosGestion()"
+            (click)="guardarCambiosGestion()">
+            {{ guardandoGestion() ? 'Guardando cambios...' : 'Guardar cambios' }}
+          </button>
+        </div>
+      }
+      @if (!puedeGestionar() && !puedeAsignar() && !puedeCobrar()) { <p class="st-muted">Tu perfil no tiene permisos para modificar esta orden.</p> }
+      <div class="st-modal__actions"><button class="st-btn st-btn--light" type="button" (click)="cerrarGestion()">Cerrar</button></div>
+      }
+    </section>
+  </div>
+}
+
+@if (mostrarFormulario()) {
+  <div class="st-overlay" (click)="cerrarFormulario()">
+    <section class="st-modal st-modal--form" (click)="$event.stopPropagation()">
+      <header class="st-modal__head"><div><span class="st__eyebrow">RECEPCIÓN DE EQUIPO</span><h2>Nueva orden de servicio</h2><p>Registra los datos del equipo y el problema reportado.</p></div><button class="st-close" type="button" [disabled]="guardando()" (click)="cerrarFormulario()">×</button></header>
+      @if (error()) { <div class="st-alert st-alert--error">{{ error() }}</div> }
+      <div class="st-form">
+        <h3>Información del cliente</h3>
+        <label>Cliente<select [ngModel]="formulario().cliente_id" (ngModelChange)="actualizarCampo('cliente_id', $event)"><option value="">Sin cliente asignado</option>@for (c of clientes(); track c.id) { <option [value]="c.id">{{ c.nombre }} {{ c.apellido }} — {{ c.telefono || c.cedula || 'Sin documento' }}</option> }</select></label>
+        <h3>Información del equipo</h3>
+        <label>Modelo de iPhone <span class="st-required">Obligatorio</span><select required [ngModel]="formulario().modelo_iphone_id" (ngModelChange)="actualizarCampo('modelo_iphone_id', $event)"><option value="">Seleccionar modelo</option>@for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nombre }}</option> }</select></label>
+        <div class="st-form__row"><label>IMEI<input type="text" maxlength="20" [ngModel]="formulario().imei" (ngModelChange)="actualizarCampo('imei', $event)"></label><label>Capacidad<select [ngModel]="formulario().capacidad" (ngModelChange)="actualizarCampo('capacidad', $event)"><option value="">Seleccionar</option><option>64 GB</option><option>128 GB</option><option>256 GB</option><option>512 GB</option><option>1 TB</option><option>2 TB</option></select></label></div>
+        <div class="st-form__row"><label>Color<input [ngModel]="formulario().color" (ngModelChange)="actualizarCampo('color', $event)"></label><label>Prioridad<select [ngModel]="formulario().prioridad" (ngModelChange)="actualizarCampo('prioridad', $event)"><option value="baja">Baja</option><option value="normal">Normal</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label></div>
+        <label>Condición de ingreso<textarea rows="3" [ngModel]="formulario().condicion_entrada" (ngModelChange)="actualizarCampo('condicion_entrada', $event)"></textarea></label>
+        <h3>Información de la reparación</h3>
+        <label>Problema reportado *<textarea rows="3" [ngModel]="formulario().problema_reportado" (ngModelChange)="actualizarCampo('problema_reportado', $event)"></textarea></label>
+        <label>Fecha estimada de entrega<input type="date" [ngModel]="formulario().fecha_estimada" (ngModelChange)="actualizarCampo('fecha_estimada', $event)"></label>
+        <label>Observaciones<textarea rows="2" [ngModel]="formulario().observaciones" (ngModelChange)="actualizarCampo('observaciones', $event)"></textarea></label>
+        <div class="st-form__actions"><button class="st-btn st-btn--light" type="button" [disabled]="guardando()" (click)="cerrarFormulario()">Cancelar</button><button class="st-btn st-btn--primary" type="button" [disabled]="guardando() || !formulario().problema_reportado.trim()" (click)="registrarOrden()">{{ guardando() ? 'Registrando...' : 'Registrar orden' }}</button></div>
+      </div>
+    </section>
+  </div>
+}

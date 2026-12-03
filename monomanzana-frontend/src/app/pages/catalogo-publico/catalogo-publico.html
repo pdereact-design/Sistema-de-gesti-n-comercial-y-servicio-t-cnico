@@ -1,0 +1,147 @@
+<app-catalogo-marco>
+  <main class="mm-main">
+    <section class="mm-hero" aria-labelledby="inicio-titulo">
+      @if (imagenSeccion('hero'); as foto) {
+        <img class="mm-hero__background" [src]="foto" alt="" aria-hidden="true" fetchpriority="high" />
+      }
+      <div class="mm-hero__ambient" aria-hidden="true"></div>
+      <div class="mm-wrap mm-hero__inner">
+        <div class="mm-hero__copy">
+          <span class="mm-kicker mm-kicker--pill"><span class="mm-kicker__dot"></span> TECNOLOGÍA PARA TU DÍA A DÍA</span>
+          <h1 id="inicio-titulo">Tu próximo iPhone.<br /><span>Tu próximo nivel.</span></h1>
+          <p>Explora iPhone, accesorios y soluciones para tu dispositivo. Consulta los precios y variantes reales de MonoManzana en un solo lugar.</p>
+          <div class="mm-hero__actions">
+            <a class="mm-btn mm-btn--gradient" routerLink="/catalogo/productos">Explorar catálogo <span aria-hidden="true">→</span></a>
+            <a class="mm-btn mm-btn--ghost" routerLink="/catalogo/servicio-tecnico">Servicio técnico <span aria-hidden="true">↗</span></a>
+          </div>
+          <div class="mm-hero__features">
+            <span><i>✓</i> Precios de catálogo</span>
+            <span><i>✓</i> Variantes disponibles</span>
+            <span><i>✓</i> Consulta directa</span>
+          </div>
+        </div>
+        <div class="mm-hero__visual">
+          @if (!imagenSeccion('hero')) {
+            <div class="mm-hero__halo"></div>
+            <div class="mm-hero__wave mm-hero__wave--one"></div>
+            <div class="mm-hero__wave mm-hero__wave--two"></div>
+            <div class="mm-hero-device mm-hero-device--back" aria-hidden="true"><div class="mm-hero-device__cameras"><i></i><i></i><i></i></div></div>
+            <div class="mm-hero-device mm-hero-device--front" aria-hidden="true"><span class="mm-hero-device__island"></span><span class="mm-hero-device__light"></span></div>
+            <span class="mm-hero__floating-label">MONOMANZANA <i>·</i> CATÁLOGO PÚBLICO</span>
+          }
+        </div>
+      </div>
+      <div class="mm-hero__underbar"><span>01</span><i></i><span>IPHONE & ACCESORIOS</span></div>
+    </section>
+
+    <section class="mm-values" aria-label="Características del catálogo">
+      <div class="mm-wrap mm-values__grid">
+        <div class="mm-value"><span class="mm-value__icon">▧</span><strong>Catálogo conectado</strong><small>Productos registrados en MonoManzana</small></div>
+        <div class="mm-value"><span class="mm-value__icon">◉</span><strong>Variantes reales</strong><small>Capacidad, color y condición</small></div>
+        <div class="mm-value"><span class="mm-value__icon">✓</span><strong>Disponibilidad</strong><small>Disponible o agotado</small></div>
+        <div class="mm-value"><span class="mm-value__icon">✦</span><strong>Servicio técnico</strong><small>Consultas sobre tu dispositivo</small></div>
+      </div>
+    </section>
+
+    <section class="mm-section mm-section--categories" id="categorias">
+      <div class="mm-wrap">
+        <div class="mm-section__heading">
+          <div><span class="mm-kicker">EXPLORA NUESTRAS CATEGORÍAS</span><h2>Encuentra lo que buscas</h2></div>
+          <a class="mm-text-link" routerLink="/catalogo/productos">Ver catálogo completo <span>→</span></a>
+        </div>
+        <div class="mm-category-grid">
+          <a class="mm-category" routerLink="/catalogo/productos" [queryParams]="{tipo:'iphone'}">
+            <div class="mm-category__visual">
+              @if (imagenSeccion('iphone'); as foto) { <img [src]="foto" alt="Categoría iPhone" /> }
+              @else { <div class="mm-category__placeholder">Foto de iPhone por agregar</div> }
+            </div>
+            <span><strong>iPhone</strong><small>Ver equipos <b>↗</b></small></span>
+          </a>
+          <a class="mm-category" routerLink="/catalogo/productos" [queryParams]="{tipo:'accesorio'}">
+            <div class="mm-category__visual">
+              @if (imagenSeccion('accesorios'); as foto) { <img [src]="foto" alt="Categoría accesorios" /> }
+              @else { <div class="mm-category__placeholder"></div> }
+            </div>
+            <span><strong>Accesorios</strong><small>Ver accesorios <b>↗</b></small></span>
+          </a>
+          <a class="mm-category mm-category--service" routerLink="/catalogo/servicio-tecnico">
+            <div class="mm-category__visual">
+              @if (imagenSeccion('servicio'); as foto) { <img [src]="foto" alt="Servicio técnico MonoManzana" /> }
+              @else { <div class="mm-category__placeholder">Foto del taller por agregar</div> }
+            </div>
+            <span><strong>Servicio técnico</strong><small>Conocer servicio <b>↗</b></small></span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="mm-section mm-section--products" id="catalogo">
+      <div class="mm-wrap">
+        <div class="mm-section__heading">
+          <div><span class="mm-kicker">TIENDA MONOMANZANA</span><h2>Explora nuestros productos</h2><p>Equipos y accesorios consultados directamente desde el sistema.</p></div>
+          <a class="mm-text-link" routerLink="/catalogo/productos">Ver todos <span>→</span></a>
+        </div>
+        <div class="mm-filters" aria-label="Filtrar productos">
+          <button type="button" [class.is-active]="filtro() === 'todos'" (click)="cambiarFiltro('todos')">Todos</button>
+          <button type="button" [class.is-active]="filtro() === 'iphone'" (click)="cambiarFiltro('iphone')">iPhone</button>
+          <button type="button" [class.is-active]="filtro() === 'accesorio'" (click)="cambiarFiltro('accesorio')">Accesorios</button>
+        </div>
+        @if (cargando()) {
+          <div class="mm-state">Cargando el catálogo de MonoManzana…</div>
+        } @else if (error()) {
+          <div class="mm-state mm-state--error"><p>{{ error() }}</p><button type="button" class="mm-btn mm-btn--gradient" (click)="cargarCatalogo()">Reintentar</button></div>
+        } @else if (!productosFiltrados().length) {
+          <div class="mm-state">No hay productos para esta categoría.</div>
+        } @else {
+          <div class="mm-product-grid">
+            @for (producto of productosDestacados(); track producto.id) {
+              <article class="mm-product">
+                <a class="mm-product__media" [routerLink]="['/catalogo/producto', producto.id]" [attr.aria-label]="'Ver ' + producto.nombre">
+                  <app-catalogo-imagen [tipo]="producto.tipo" [src]="imagenProducto(producto.id, varianteSeleccionada(producto)?.id)" [nombre]="producto.nombre" />
+                  @if (varianteSeleccionada(producto); as actual) {<span class="mm-stock" [class.mm-stock--out]="actual.disponibilidad === 'agotado'">{{ etiquetaDisponibilidad(actual) }}</span>}
+                </a>
+                <div class="mm-product__body">
+                  <span class="mm-product__category">{{ nombreTipo(producto.tipo) }} · {{ producto.marca || 'MonoManzana' }}</span>
+                  <h3><a [routerLink]="['/catalogo/producto', producto.id]">{{ producto.nombre }}</a></h3>
+                  @if (producto.variantes.length > 1) {
+                    <label class="mm-variant-select"><span>Variante</span><select [ngModel]="varianteSeleccionada(producto)?.id" (ngModelChange)="seleccionarVariante(producto.id, $event)">
+                      @for (opcion of producto.variantes; track opcion.id) {<option [ngValue]="opcion.id">{{ descripcionVariante(opcion) || 'Variante ' + opcion.id }}</option>}
+                    </select></label>
+                  } @else if (varianteSeleccionada(producto); as unica) {
+                    <p class="mm-product__variant">{{ descripcionVariante(unica) }}</p>
+                  }
+                  @if (varianteSeleccionada(producto); as actual) {
+                    <strong class="mm-product__price">{{ precio(actual.precio_venta) }}</strong>
+                    <div class="mm-product__actions">
+                      <a class="mm-product__detail" [routerLink]="['/catalogo/producto', producto.id]">Ver producto <span>→</span></a>
+                      @if (actual.disponibilidad === 'agotado') {
+                        <span class="mm-product__buy mm-product__buy--disabled">Agotado</span>
+                      } @else if (enlaceCompra(producto); as url) {
+                        <a class="mm-product__buy" [href]="url" target="_blank" rel="noopener noreferrer">Comprar ↗</a>
+                      } @else { <span class="mm-product__buy mm-product__buy--disabled" title="Configura el WhatsApp comercial">Consultar</span> }
+                    </div>
+                  } @else {<a class="mm-product__detail" [routerLink]="['/catalogo/producto', producto.id]">Ver producto →</a>}
+                </div>
+              </article>
+            }
+          </div>
+          <div class="mm-products-footer"><a class="mm-btn mm-btn--dark" routerLink="/catalogo/productos">Ver todos los productos <span>→</span></a></div>
+        }
+      </div>
+    </section>
+
+    <section class="mm-section mm-section--service" id="servicio">
+      <div class="mm-wrap">
+        <div class="mm-service">
+          <div class="mm-service__visual">
+            @if (imagenSeccion('servicio'); as foto) {<img [src]="foto" alt="Servicio técnico MonoManzana" />}
+            @else { <div class="mm-category__placeholder">Foto del taller por agregar</div> }
+            <span class="mm-service__visual-label">SERVICIO TÉCNICO</span>
+          </div>
+          <div class="mm-service__copy"><span class="mm-kicker">SERVICIO TÉCNICO</span><h2>Tu iPhone merece atención especializada.</h2><p>Cuéntanos qué sucede con tu equipo. Podemos orientarte sobre la recepción y evaluación del dispositivo.</p><div class="mm-service__tags"><span>Diagnóstico</span><span>Reparación</span><span>Seguimiento</span></div><a class="mm-text-link" routerLink="/catalogo/servicio-tecnico">Conocer servicios y atención →</a></div>
+          <div class="mm-service__cta"><span>¿Tienes una consulta?</span><strong>Hablemos de tu equipo.</strong><p>Comunícate con MonoManzana para coordinar la atención.</p>@if (enlaceWhatsApp(); as url) {<a class="mm-btn mm-btn--gradient" [href]="url" target="_blank" rel="noopener noreferrer">Contactar <span>↗</span></a>} @else {<span class="mm-btn mm-btn--muted">WhatsApp por configurar</span>}</div>
+        </div>
+      </div>
+    </section>
+  </main>
+</app-catalogo-marco>

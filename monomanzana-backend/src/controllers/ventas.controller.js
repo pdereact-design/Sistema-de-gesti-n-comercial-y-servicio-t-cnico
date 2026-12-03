@@ -4,8 +4,8 @@ const {
   generarNumeroFactura,
   descontarStockVenta,
   devolverStockVenta,
-  registrarMovimientoCaja,
-  revertirMovimientoCaja,
+  registrarMovimientosCajaVenta,
+  revertirMovimientosCajaVenta,
 } = require('../services/ventas.service');
 
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia', 'mixto'];
@@ -43,12 +43,16 @@ function validarBodyVenta(body) {
     }
   }
 
-  // Para mixto, monto_efectivo es obligatorio
+  // Para mixto, se requiere que los importes declarados sumen el total.
+  // No se asume que el resto corresponde a un medio concreto.
   if (metodo_pago === 'mixto') {
-    const me = Number(body.monto_efectivo);
-    if (!Number.isFinite(me) || me < 0) {
-      throw new Error('Para metodo_pago mixto se requiere monto_efectivo >= 0.');
-    }
+    const me = Number(body.monto_efectivo   ?? 0);
+    const mt = Number(body.monto_tarjeta    ?? 0);
+    const tr = Number(body.monto_transferencia ?? 0);
+    if (!Number.isFinite(me) || me < 0) throw new Error('monto_efectivo debe ser >= 0.');
+    if (!Number.isFinite(mt) || mt < 0) throw new Error('monto_tarjeta debe ser >= 0.');
+    if (!Number.isFinite(tr) || tr < 0) throw new Error('monto_transferencia debe ser >= 0.');
+    // La validación de que sumen el total se hace después de calcular el total en el servidor
   }
 }
 
@@ -56,7 +60,8 @@ function validarBodyVenta(body) {
 const crearVenta = async (req, res, next) => {
   const client = await pool.connect();
   try {
-    const { cliente_id, items, metodo_pago, descuento_global, monto_efectivo, observaciones } = req.body;
+    const { cliente_id, items, metodo_pago, descuento_global,
+            monto_efectivo, monto_tarjeta, monto_transferencia, observaciones } = req.body;
 
     // Validaciones previas al BEGIN (no tocan la DB)
     try {
@@ -185,18 +190,31 @@ const crearVenta = async (req, res, next) => {
 
     const total = parseFloat((subtotal - descGlobal).toFixed(2));
 
-    // Determinar el importe en efectivo para el movimiento de caja
-    let montoEfectivo;
+    // Calcular importes por medio de pago en el servidor
+    let montoEfectivo = 0;
+    let montoTarjeta  = 0;
+    let montoTransf   = 0;
+
     if (metodo_pago === 'efectivo') {
       montoEfectivo = total;
-    } else if (metodo_pago === 'mixto') {
-      montoEfectivo = parseFloat(Number(monto_efectivo).toFixed(2));
-      if (montoEfectivo > total) {
-        await client.query('ROLLBACK');
-        return res.status(400).json({ success: false, message: 'monto_efectivo no puede superar el total.' });
-      }
+    } else if (metodo_pago === 'tarjeta') {
+      montoTarjeta = total;
+    } else if (metodo_pago === 'transferencia') {
+      montoTransf = total;
     } else {
-      montoEfectivo = 0; // tarjeta o transferencia: nada entra a caja
+      // mixto: el cliente declara los tres importes
+      montoEfectivo = parseFloat(Number(monto_efectivo   ?? 0).toFixed(2));
+      montoTarjeta  = parseFloat(Number(monto_tarjeta    ?? 0).toFixed(2));
+      montoTransf   = parseFloat(Number(monto_transferencia ?? 0).toFixed(2));
+
+      const sumaMedios = parseFloat((montoEfectivo + montoTarjeta + montoTransf).toFixed(2));
+      if (Math.abs(sumaMedios - total) > 0.01) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          message: `Para pago mixto, monto_efectivo + monto_tarjeta + monto_transferencia debe sumar el total ($${total}). Suma declarada: $${sumaMedios}.`,
+        });
+      }
     }
 
     // Generar número de factura único con reintentos ante colisión de aleatoriedad
@@ -212,8 +230,8 @@ const crearVenta = async (req, res, next) => {
     const ventaResult = await client.query(
       `INSERT INTO ventas
          (numero_factura, cliente_id, usuario_id, subtotal, descuento, total,
-          metodo_pago, monto_efectivo, estado, observaciones)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'completada', $9)
+          metodo_pago, monto_efectivo, monto_tarjeta, monto_transferencia, estado, observaciones)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'completada', $11)
        RETURNING *`,
       [
         numeroFactura,
@@ -224,6 +242,8 @@ const crearVenta = async (req, res, next) => {
         total,
         metodo_pago,
         montoEfectivo,
+        montoTarjeta,
+        montoTransf,
         observaciones?.trim() || null,
       ]
     );
@@ -271,10 +291,15 @@ const crearVenta = async (req, res, next) => {
       );
     }
 
-    // Registrar movimiento de caja solo si hay importe en efectivo
-    if (montoEfectivo > 0) {
-      await registrarMovimientoCaja(client, { sesionId, monto: montoEfectivo, ventaId, metodoPago: metodo_pago });
-    }
+    // Registrar un movimiento en caja por cada medio de pago con importe > 0
+    await registrarMovimientosCajaVenta(client, {
+      sesionId,
+      montoEfectivo,
+      montoTarjeta,
+      montoTransf,
+      ventaId,
+      metodoPago: metodo_pago,
+    });
 
     await client.query('COMMIT');
 
@@ -334,7 +359,8 @@ const getVentas = async (req, res, next) => {
 
     const result = await pool.query(
       `SELECT v.id, v.numero_factura, v.subtotal, v.descuento, v.total,
-              v.metodo_pago, v.monto_efectivo, v.estado, v.created_at,
+              v.metodo_pago, v.monto_efectivo, v.monto_tarjeta, v.monto_transferencia,
+              v.estado, v.created_at,
               c.nombre AS cliente_nombre, c.apellido AS cliente_apellido,
               u.nombre AS vendedor
        FROM ventas v
@@ -411,7 +437,8 @@ const anularVenta = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'El motivo de anulación es obligatorio.' });
     }
 
-    // FOR UPDATE bloquea la venta contra anulaciones simultáneas
+    await client.query('BEGIN');
+
     // FOR UPDATE bloquea la venta contra anulaciones simultáneas
     const venta = await client.query(
       'SELECT * FROM ventas WHERE id = $1 FOR UPDATE',
@@ -452,13 +479,16 @@ const anularVenta = async (req, res, next) => {
       [`Anulada: ${motivo.trim()}`, id]
     );
 
-    // Revertir solo el importe en efectivo que originalmente entró a caja.
-    // Si no hay sesión abierta y se debe registrar un reembolso, se aborta
-    // para mantener la atomicidad: inventario, anulación y caja son un solo bloque.
-    const montoEfectivo = parseFloat(venta.rows[0].monto_efectivo || 0);
-    if (montoEfectivo > 0) {
-      // FOR UPDATE bloquea la sesión hasta el COMMIT, evitando que un
-      // cierre simultáneo invalide el egreso de reembolso.
+    // Revertir en caja los importes de todos los medios de pago originales.
+    // Solo el efectivo afecta el saldo físico; tarjeta y transferencia quedan en historial.
+    const mEfectivo = parseFloat(venta.rows[0].monto_efectivo      || 0);
+    const mTarjeta  = parseFloat(venta.rows[0].monto_tarjeta       || 0);
+    const mTransf   = parseFloat(venta.rows[0].monto_transferencia || 0);
+    const hayMovimientoCaja = mEfectivo > 0 || mTarjeta > 0 || mTransf > 0;
+
+    if (hayMovimientoCaja) {
+      // Si hay efectivo a reembolsar, se requiere sesión de caja abierta.
+      // Para tarjeta/transferencia también la exigimos para mantener coherencia del historial.
       const sesion = await client.query(
         `SELECT id FROM sesiones_caja WHERE usuario_id = $1 AND estado = 'abierta' LIMIT 1 FOR UPDATE`,
         [req.user.id]
@@ -467,13 +497,15 @@ const anularVenta = async (req, res, next) => {
         await client.query('ROLLBACK');
         return res.status(400).json({
           success: false,
-          message: `Esta venta tiene un reembolso en efectivo de $${montoEfectivo}. Debes tener una sesión de caja abierta para registrarlo.`,
+          message: 'Debes tener una sesión de caja abierta para registrar los egresos de la anulación.',
         });
       }
-      await revertirMovimientoCaja(client, {
-        sesionId: sesion.rows[0].id,
-        monto:    montoEfectivo,
-        ventaId:  id,
+      await revertirMovimientosCajaVenta(client, {
+        sesionId:      sesion.rows[0].id,
+        montoEfectivo: mEfectivo,
+        montoTarjeta:  mTarjeta,
+        montoTransf:   mTransf,
+        ventaId:       id,
       });
     }
 

@@ -1,0 +1,165 @@
+<section class="usr">
+  <header class="usr__header">
+    <div>
+      <span class="usr__eyebrow">ADMINISTRACIÓN</span>
+      <h1>Usuarios</h1>
+      <p>Administra las cuentas del personal y sus roles de acceso.</p>
+    </div>
+    <button class="usr-btn usr-btn--primary" type="button" (click)="abrirCrear()">
+      <span aria-hidden="true">＋</span> Nuevo usuario
+    </button>
+  </header>
+
+  @if (aviso()) {
+    <div class="usr-alert usr-alert--success">
+      {{ aviso() }}
+      <button type="button" aria-label="Cerrar mensaje" (click)="aviso.set('')">×</button>
+    </div>
+  }
+  @if (error() && !modal()) {
+    <div class="usr-alert usr-alert--error">{{ error() }}</div>
+  }
+
+  <div class="usr-stats">
+    <article class="usr-stat">
+      <span>Usuarios encontrados</span>
+      <strong>{{ usuarios().length }}</strong>
+    </article>
+    <article class="usr-stat">
+      <span>Activos</span>
+      <strong>{{ totalActivos() }}</strong>
+    </article>
+    <article class="usr-stat">
+      <span>Inactivos</span>
+      <strong>{{ totalInactivos() }}</strong>
+    </article>
+  </div>
+
+  <section class="usr-panel">
+    <div class="usr-filters">
+      <label class="usr-search">
+        <span aria-hidden="true">⌕</span>
+        <input type="search" [ngModel]="busqueda()" (ngModelChange)="onBusquedaChange($event)"
+          placeholder="Buscar por nombre o correo...">
+      </label>
+      <select aria-label="Filtrar por estado" [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+        <option value="">Todos los estados</option>
+        <option value="true">Activos</option>
+        <option value="false">Inactivos</option>
+      </select>
+      <button class="usr-btn usr-btn--light" type="button" (click)="cargar()" [disabled]="cargando()">Actualizar</button>
+    </div>
+
+    @if (cargando()) {
+      <div class="usr-state">Cargando usuarios...</div>
+    } @else {
+      <div class="usr-table-wrap">
+        <table class="usr-table">
+          <thead>
+            <tr>
+              <th>Usuario</th>
+              <th>Correo electrónico</th>
+              <th>Rol</th>
+              <th>Fecha de registro</th>
+              <th>Estado</th>
+              <th class="usr-table__actions">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (usuario of usuariosFiltrados(); track usuario.id) {
+              <tr>
+                <td>
+                  <strong>{{ usuario.nombre }} {{ usuario.apellido }}</strong>
+                  <small>ID {{ usuario.id }}</small>
+                </td>
+                <td>{{ usuario.email }}</td>
+                <td><span class="usr-role">{{ nombreRol(usuario.rol) }}</span></td>
+                <td>{{ fecha(usuario.created_at) }}</td>
+                <td>
+                  <span class="usr-status" [class.usr-status--off]="!usuario.activo">
+                    {{ usuario.activo ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+                <td class="usr-actions">
+                  <button class="usr-action" type="button" (click)="abrirEditar(usuario)">Editar</button>
+                  @if (usuario.id === auth.usuario()?.id) {
+                    <span class="usr-current">Tu cuenta</span>
+                  } @else {
+                    <button class="usr-action" type="button" [disabled]="cambiandoId() === usuario.id"
+                      (click)="cambiarEstado(usuario)">
+                      {{ cambiandoId() === usuario.id ? 'Guardando...' : (usuario.activo ? 'Desactivar' : 'Activar') }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="usr-empty">
+                  {{ busqueda() || filtroEstado() ? 'No hay usuarios que coincidan con los filtros.' : 'Todavía no hay usuarios registrados.' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="usr-footer">{{ usuariosFiltrados().length }} usuario(s) mostrado(s)</footer>
+    }
+  </section>
+</section>
+
+@if (modal()) {
+  <div class="usr-overlay" (click)="cerrarModal()">
+    <section class="usr-modal" role="dialog" aria-modal="true"
+      [attr.aria-label]="modal() === 'crear' ? 'Registrar usuario' : 'Editar usuario'"
+      (click)="$event.stopPropagation()">
+      <header class="usr-modal__head">
+        <div>
+          <span class="usr__eyebrow">{{ modal() === 'crear' ? 'NUEVA CUENTA' : 'ACTUALIZACIÓN' }}</span>
+          <h2>{{ modal() === 'crear' ? 'Registrar usuario' : 'Editar usuario' }}</h2>
+          <p>{{ modal() === 'crear' ? 'Completa los datos para crear una cuenta del personal.' : 'Actualiza los datos y el rol del usuario.' }}</p>
+        </div>
+        <button class="usr-close" type="button" (click)="cerrarModal()" aria-label="Cerrar">×</button>
+      </header>
+
+      @if (errorModal()) {
+        <div class="usr-alert usr-alert--error">{{ errorModal() }}</div>
+      }
+
+      <div class="usr-form">
+        <div class="usr-form__row">
+          <label>Nombre *
+            <input type="text" name="nombre" maxlength="100" [(ngModel)]="form.nombre" placeholder="Nombres">
+          </label>
+          <label>Apellido *
+            <input type="text" name="apellido" maxlength="100" [(ngModel)]="form.apellido" placeholder="Apellidos">
+          </label>
+        </div>
+        <label>Correo electrónico *
+          <input type="email" name="email" maxlength="150" [(ngModel)]="form.email" placeholder="correo@ejemplo.com">
+        </label>
+        <label>Rol *
+          <select name="rol_id" [(ngModel)]="form.rol_id" [disabled]="esCuentaPropiaEnEdicion()">
+            <option [ngValue]="null">Seleccionar rol</option>
+            @for (rol of roles(); track rol.id) {
+              <option [ngValue]="rol.id">{{ nombreRol(rol.nombre) }}</option>
+            }
+          </select>
+        </label>
+        @if (modal() === 'crear') {
+          <label>Contraseña inicial *
+            <input type="password" name="password" minlength="8" maxlength="100"
+              [(ngModel)]="form.password" placeholder="Mínimo 8 caracteres" autocomplete="new-password">
+          </label>
+          <p class="usr-hint">La contraseña inicial debe tener al menos 8 caracteres. El backend genera un hash antes de guardarla.</p>
+        }
+      </div>
+
+      <footer class="usr-modal__actions">
+        <button class="usr-btn usr-btn--light" type="button" [disabled]="guardando()" (click)="cerrarModal()">Cancelar</button>
+        <button class="usr-btn usr-btn--primary" type="button" [disabled]="guardando() || roles().length === 0" (click)="guardar()">
+          {{ guardando() ? 'Guardando...' : (modal() === 'crear' ? 'Crear usuario' : 'Guardar cambios') }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}

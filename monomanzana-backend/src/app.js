@@ -16,6 +16,7 @@ const inventarioRoutes = require('./routes/inventario.routes');
 const ventasRoutes     = require('./routes/ventas.routes');
 const cajaRoutes       = require('./routes/caja.routes');
 const servicioRoutes   = require('./routes/servicio.routes');
+const catalogoRoutes    = require('./routes/catalogo.routes');
 
 const app = express();
 
@@ -55,6 +56,7 @@ app.use('/api/inventario', inventarioRoutes);
 app.use('/api/ventas',     ventasRoutes);
 app.use('/api/caja',       cajaRoutes);
 app.use('/api/servicio',   servicioRoutes);
+app.use('/api/catalogo',   catalogoRoutes);
 
 // Ruta no encontrada
 app.use((req, res) => {

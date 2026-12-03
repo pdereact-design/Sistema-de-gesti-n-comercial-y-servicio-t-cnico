@@ -1,0 +1,232 @@
+<section class="rep">
+  <header class="rep__header">
+    <div>
+      <h1>Reportes</h1>
+      <p>Consulta los reportes básicos de ventas, stock y servicios pendientes.</p>
+    </div>
+    <button class="rep__button rep__button--outline" type="button" (click)="recargar()"
+      [disabled]="cargandoVentas() || cargandoStock() || cargandoAlertas() || cargandoServicios() || sinPermiso()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M20 7v5h-5M4 17v-5h5"/>
+        <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2"/>
+      </svg>
+      Actualizar
+    </button>
+  </header>
+
+  @if (sinPermiso()) {
+    <div class="rep__state rep__state--error">
+      No tienes permisos para consultar los reportes. Esta sección está destinada a administración.
+    </div>
+  } @else {
+    <nav class="rep__tabs" aria-label="Tipos de reporte">
+      <button type="button" [class.rep__tab--active]="vista() === 'ventas'" (click)="cambiarVista('ventas')">
+        Reporte de ventas
+      </button>
+      <button type="button" [class.rep__tab--active]="vista() === 'stock'" (click)="cambiarVista('stock')">
+        Reporte de stock
+      </button>
+      <button type="button" [class.rep__tab--active]="vista() === 'servicios'" (click)="cambiarVista('servicios')">
+        Servicios pendientes
+      </button>
+    </nav>
+
+    @if (vista() === 'ventas') {
+      <section class="rep__panel">
+        <div class="rep__panel-head">
+          <div>
+            <h2>Reporte de ventas</h2>
+            <p>Ventas registradas en el sistema, ordenadas desde la más reciente.</p>
+          </div>
+          <span class="rep__count">{{ ventas().length }} registros</span>
+        </div>
+
+        @if (cargandoVentas()) {
+          <div class="rep__state">Cargando ventas...</div>
+        } @else if (errorVentas()) {
+          <div class="rep__state rep__state--error">{{ errorVentas() }}</div>
+        } @else if (ventas().length === 0) {
+          <div class="rep__state">No hay ventas registradas para mostrar.</div>
+        } @else {
+          <div class="rep__table-wrap">
+            <table class="rep__table rep__table--sales">
+              <thead>
+                <tr>
+                  <th>Comprobante</th>
+                  <th>Fecha</th>
+                  <th>Cliente</th>
+                  <th>Vendedor</th>
+                  <th>Total</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (venta of ventas(); track venta.id) {
+                  <tr>
+                    <td class="rep__primary">{{ venta.numero_factura }}</td>
+                    <td>{{ fecha(venta.created_at) }}</td>
+                    <td>{{ nombreCliente(venta.cliente_nombre, venta.cliente_apellido) }}</td>
+                    <td>{{ venta.vendedor || '—' }}</td>
+                    <td class="rep__amount">{{ moneda(venta.total) }}</td>
+                    <td><span class="rep__badge" [ngClass]="claseEstadoVenta(venta.estado)">{{ etiquetaEstadoVenta(venta.estado) }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="rep__footnote">Se muestran hasta las 200 ventas más recientes, según el límite de consulta del backend.</p>
+        }
+      </section>
+    }
+
+    @if (vista() === 'stock') {
+      <section class="rep__panel">
+        <div class="rep__panel-head">
+          <div>
+            <h2>Reporte de stock</h2>
+            <p>Existencias registradas por variante de producto.</p>
+          </div>
+          <span class="rep__count">{{ existencias().length }} variantes</span>
+        </div>
+
+        @if (cargandoStock()) {
+          <div class="rep__state">Cargando existencias...</div>
+        } @else if (errorStock()) {
+          <div class="rep__state rep__state--error">{{ errorStock() }}</div>
+        } @else if (existencias().length === 0) {
+          <div class="rep__state">No hay existencias registradas.</div>
+        } @else {
+          <div class="rep__table-wrap">
+            <table class="rep__table">
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Producto</th>
+                  <th>Tipo</th>
+                  <th>Stock actual</th>
+                  <th>Stock mínimo</th>
+                  <th>Condición</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of existencias(); track item.variante_id) {
+                  <tr>
+                    <td class="rep__sku">{{ item.sku }}</td>
+                    <td class="rep__primary">{{ item.producto }}</td>
+                    <td>{{ etiquetaTipo(item.tipo) }}</td>
+                    <td class="rep__amount">{{ item.stock }}</td>
+                    <td>{{ item.stock_minimo }}</td>
+                    <td>
+                      @if (stockBajo(item)) {
+                        <span class="rep__badge rep__badge--warning">Stock bajo</span>
+                      } @else {
+                        <span class="rep__badge rep__badge--success">Disponible</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <div class="rep__subsection">
+          <div class="rep__panel-head">
+            <div>
+              <h3>Alertas de stock mínimo</h3>
+              <p>Variantes cuyo stock actual es igual o inferior al mínimo configurado.</p>
+            </div>
+            <span class="rep__count">{{ alertasStock().length }} alertas</span>
+          </div>
+
+          @if (cargandoAlertas()) {
+            <div class="rep__state rep__state--compact">Cargando alertas...</div>
+          } @else if (errorAlertas()) {
+            <div class="rep__state rep__state--error rep__state--compact">{{ errorAlertas() }}</div>
+          } @else if (alertasStock().length === 0) {
+            <div class="rep__state rep__state--compact">No hay alertas de stock mínimo.</div>
+          } @else {
+            <div class="rep__table-wrap">
+              <table class="rep__table">
+                <thead>
+                  <tr>
+                    <th>SKU</th>
+                    <th>Producto</th>
+                    <th>Tipo</th>
+                    <th>Stock actual</th>
+                    <th>Stock mínimo</th>
+                    <th>Faltante</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (alerta of alertasStock(); track alerta.variante_id) {
+                    <tr>
+                      <td class="rep__sku">{{ alerta.sku }}</td>
+                      <td class="rep__primary">{{ alerta.producto }}</td>
+                      <td>{{ etiquetaTipo(alerta.tipo) }}</td>
+                      <td class="rep__amount">{{ alerta.stock_actual }}</td>
+                      <td>{{ alerta.stock_minimo }}</td>
+                      <td class="rep__amount rep__amount--warning">{{ alerta.faltante }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    @if (vista() === 'servicios') {
+      <section class="rep__panel">
+        <div class="rep__panel-head">
+          <div>
+            <h2>Servicios pendientes</h2>
+            <p>Órdenes que todavía no han sido entregadas ni canceladas.</p>
+          </div>
+          <span class="rep__count">{{ serviciosPendientes().length }} órdenes</span>
+        </div>
+
+        @if (cargandoServicios()) {
+          <div class="rep__state">Cargando servicios pendientes...</div>
+        } @else if (errorServicios()) {
+          <div class="rep__state rep__state--error">{{ errorServicios() }}</div>
+        } @else if (serviciosPendientes().length === 0) {
+          <div class="rep__state">No hay servicios pendientes.</div>
+        } @else {
+          <div class="rep__table-wrap">
+            <table class="rep__table rep__table--services">
+              <thead>
+                <tr>
+                  <th>N.º de orden</th>
+                  <th>Fecha</th>
+                  <th>Cliente</th>
+                  <th>Equipo</th>
+                  <th>Problema reportado</th>
+                  <th>Técnico</th>
+                  <th>Estado</th>
+                  <th>Prioridad</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (orden of serviciosPendientes(); track orden.id) {
+                  <tr>
+                    <td class="rep__primary">{{ orden.numero_orden }}</td>
+                    <td>{{ fecha(orden.created_at) }}</td>
+                    <td>{{ nombreCliente(orden.cliente_nombre, orden.cliente_apellido) }}</td>
+                    <td>{{ orden.modelo || '—' }}</td>
+                    <td class="rep__problem">{{ orden.problema_reportado }}</td>
+                    <td>{{ orden.tecnico || 'Sin asignar' }}</td>
+                    <td><span class="rep__badge" [ngClass]="claseEstadoServicio(orden.estado)">{{ etiquetaEstadoServicio(orden.estado) }}</span></td>
+                    <td>{{ etiquetaPrioridad(orden.prioridad) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="rep__footnote">Se consultan hasta 200 órdenes por cada estado pendiente, de acuerdo con el límite del backend.</p>
+        }
+      </section>
+    }
+  }
+</section>

@@ -1,0 +1,196 @@
+<div class="ventas">
+  <header class="ventas__header">
+    <div><span class="ventas__eyebrow">OPERACIONES COMERCIALES</span><h1>Ventas</h1><p>Registra operaciones y consulta el historial de ventas.</p></div>
+    <button class="v-btn v-btn--primary" type="button" (click)="abrirNuevaVenta()">＋ Nueva venta</button>
+  </header>
+
+  @if (exito()) { <div class="v-alert v-alert--success">{{ exito() }}</div> }
+  @if (error() && !mostrarFormulario()) { <div class="v-alert v-alert--error">{{ error() }}</div> }
+
+  <section class="v-panel">
+    <div class="v-panel__head"><div><h2>Historial de ventas</h2><p>Últimas operaciones registradas.</p></div>
+      <div class="v-filters">
+        <select [(ngModel)]="filtroEstado" (ngModelChange)="aplicarFiltro()">
+          <option value="">Todos los estados</option><option value="completada">Completadas</option><option value="anulada">Anuladas</option>
+        </select>
+        <button class="v-btn v-btn--light" type="button" (click)="cargarVentas()">Actualizar</button>
+      </div>
+    </div>
+    @if (cargando()) { <div class="v-state">Cargando ventas...</div> }
+    @else {
+      <div class="v-table-wrap"><table class="v-table">
+        <thead><tr><th>Comprobante</th><th>Fecha</th><th>Cliente</th><th>Vendedor</th><th>Pago</th><th>Total</th><th>Estado</th><th></th></tr></thead>
+        <tbody>
+          @for (venta of ventas(); track venta.id) {
+            <tr>
+              <td class="v-code">{{ venta.numero_factura }}</td><td>{{ formatoFecha(venta.created_at) }}</td>
+              <td>{{ nombreCliente(venta) }}</td><td>{{ venta.vendedor || '—' }}</td>
+              <td>{{ venta.metodo_pago | titlecase }}</td><td class="v-money">S/ {{ formatoPrecio(venta.total) }}</td>
+              <td><span class="v-status" [class.v-status--off]="venta.estado === 'anulada'">{{ venta.estado | titlecase }}</span></td>
+              <td class="v-actions"><button class="v-link" type="button" (click)="verDetalle(venta)">Ver</button>
+                @if (venta.estado !== 'anulada') { <button class="v-link v-link--danger" type="button" (click)="solicitarAnulacion(venta)">Anular</button> }
+              </td>
+            </tr>
+          } @empty { <tr><td colspan="8" class="v-empty">Todavía no hay ventas registradas.</td></tr> }
+        </tbody>
+      </table></div>
+    }
+  </section>
+</div>
+
+@if (mostrarFormulario()) {
+  <div class="v-overlay">
+    <section class="v-modal v-modal--wide">
+      <header class="v-modal__head"><div><span class="ventas__eyebrow">NUEVA OPERACIÓN</span><h2>Registrar venta</h2><p>Selecciona productos disponibles y confirma el pago.</p></div><button class="v-close" type="button" (click)="cerrarFormulario()">×</button></header>
+      @if (!sesionAbierta()) { <div class="v-alert v-alert--warning">No tienes una caja abierta. Abre una sesión desde el módulo Caja antes de vender.</div> }
+      @if (error()) { <div class="v-alert v-alert--error">{{ error() }}</div> }
+      <div class="v-sale-grid">
+        <div class="v-products">
+          <label class="v-label">Buscar producto<input type="search" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" placeholder="Nombre o Codigo..."></label>
+          <div class="v-product-list">
+            @for (producto of productosFiltrados(); track producto.variante_id) {
+              <button class="v-product" type="button" [disabled]="!sesionAbierta() || stockRestante(producto) <= 0" (click)="agregarProducto(producto)">
+                <span><strong>{{ producto.producto }}</strong><small>{{ producto.sku }} · {{ producto.tipo | titlecase }}</small></span>
+                <span class="v-product__stock" [class.v-product__stock--empty]="stockRestante(producto) <= 0">
+                  {{ stockRestante(producto) }} disp. <b>{{ stockRestante(producto) > 0 ? '＋' : '—' }}</b>
+                </span>
+              </button>
+            } @empty { <div class="v-empty">No hay productos con stock disponible.</div> }
+          </div>
+        </div>
+        <div class="v-checkout">
+          <h3>Cliente de la venta</h3>
+          <label class="v-label">Buscar cliente
+            <input type="search" [ngModel]="busquedaCliente()" (ngModelChange)="busquedaCliente.set($event)"
+              placeholder="Nombre, DNI, RUC o teléfono...">
+          </label>
+          <label class="v-label">Seleccionar cliente
+            <select [ngModel]="clienteSeleccionadoId() ?? ''" (ngModelChange)="seleccionarCliente($event)">
+              <option value="">Público general</option>
+              @for (cliente of clientesFiltrados(); track cliente.id) {
+                <option [value]="cliente.id">
+                  {{ cliente.nombre }} {{ cliente.apellido }}{{ cliente.cedula ? ' · ' + cliente.cedula : '' }}
+                </option>
+              }
+            </select>
+          </label>
+          @if (clienteSeleccionado(); as cliente) {
+            <div class="v-selected-client">
+              <strong>{{ cliente.nombre }} {{ cliente.apellido }}</strong>
+              <small>
+                @if (cliente.cedula) { DNI/RUC: {{ cliente.cedula }} }
+                @if (cliente.telefono) { · Teléfono: {{ cliente.telefono }} }
+              </small>
+            </div>
+          }
+          <h3>Detalle de venta</h3>
+          <div class="v-cart">
+            @for (item of carrito(); track item.variante_id + '-' + item.identificador) {
+              <article class="v-cart-item">
+                <div class="v-cart-item__top"><div><strong>{{ item.producto }}</strong><small>{{ item.sku }} @if(item.identificador){ · IMEI {{ item.identificador }} }</small></div><button type="button" class="v-remove" (click)="quitarItem(item.variante_id, item.identificador)">×</button></div>
+                <div class="v-cart-item__bottom">
+                  <label>Precio (S/)<input type="number" min="0.01" step="0.01" [ngModel]="item.precio" (ngModelChange)="actualizarPrecio(item, $event)"></label>
+                  @if (item.tipo !== 'iphone') { <label>Cantidad<input type="number" min="1" [max]="item.stock" [ngModel]="item.cantidad" (ngModelChange)="actualizarCantidad(item, $event)"></label> }
+                  <strong>S/ {{ formatoPrecio(item.precio * item.cantidad) }}</strong>
+                </div>
+              </article>
+            } @empty { <div class="v-empty">Agrega productos desde la lista.</div> }
+          </div>
+          <label class="v-label">Descuento global (S/)<input type="number" min="0" step="0.01" [ngModel]="descuentoGlobal()" (ngModelChange)="descuentoGlobal.set(+$event)"></label>
+          <div class="v-total"><span>Subtotal</span><strong>S/ {{ formatoPrecio(subtotal()) }}</strong></div>
+          <div class="v-total"><span>Total</span><strong>S/ {{ formatoPrecio(total()) }}</strong></div>
+          <label class="v-label">Método de pago<select [ngModel]="metodoPago()" (ngModelChange)="cambiarMetodo($event)"><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="transferencia">Transferencia</option><option value="mixto">Mixto</option></select></label>
+          @if (metodoPago() === 'mixto') {
+            <div class="v-payment-grid">
+              <label>Efectivo<input type="number" min="0" step=".01" [ngModel]="montoEfectivo()" (ngModelChange)="montoEfectivo.set(+$event)"></label>
+              <label>Tarjeta<input type="number" min="0" step=".01" [ngModel]="montoTarjeta()" (ngModelChange)="montoTarjeta.set(+$event)"></label>
+              <label>Transferencia<input type="number" min="0" step=".01" [ngModel]="montoTransferencia()" (ngModelChange)="montoTransferencia.set(+$event)"></label>
+            </div>
+          }
+          <label class="v-label">Observaciones<textarea rows="2" [ngModel]="observaciones()" (ngModelChange)="observaciones.set($event)" placeholder="Opcional"></textarea></label>
+          <button class="v-btn v-btn--primary v-btn--full" type="button" [disabled]="guardando() || !sesionAbierta() || !carrito().length" (click)="registrarVenta()">{{ guardando() ? 'Registrando...' : 'Confirmar venta' }}</button>
+        </div>
+      </div>
+    </section>
+  </div>
+}
+
+@if (detalle(); as venta) {
+  <div class="v-overlay">
+    <section class="v-modal v-modal--detail">
+      <header class="v-modal__head">
+        <div>
+          <span class="ventas__eyebrow">DETALLE DE OPERACIÓN</span>
+          <h2>{{ venta.numero_factura }}</h2>
+          <p>{{ formatoFecha(venta.created_at) }}</p>
+        </div>
+        <button class="v-close" type="button" aria-label="Cerrar detalle" (click)="cerrarDetalle()">×</button>
+      </header>
+
+      <section class="v-detail-section">
+        <h3>Información de la venta</h3>
+        <div class="v-detail-meta">
+          <div><small>Cliente</small><strong>{{ nombreCliente(venta) }}</strong></div>
+          <div><small>Vendedor</small><strong>{{ venta.vendedor || '—' }}</strong></div>
+          <div><small>Estado</small><strong>{{ venta.estado | titlecase }}</strong></div>
+          <div><small>Método de pago</small><strong>{{ venta.metodo_pago | titlecase }}</strong></div>
+        </div>
+      </section>
+
+      <section class="v-detail-section">
+        <h3>Productos vendidos</h3>
+        <div class="v-detail-list">
+          @for (item of venta.detalle; track item.id) {
+            <div>
+              <strong>{{ item.producto }}</strong>
+              <small>
+                {{ item.sku }} · Cantidad {{ item.cantidad }}
+                @if (item.imei) { · IMEI {{ item.imei }} }
+              </small>
+              <b>S/ {{ formatoPrecio(item.subtotal) }}</b>
+            </div>
+          } @empty {
+            <p class="v-empty">Esta venta no tiene productos en el detalle.</p>
+          }
+        </div>
+      </section>
+
+      <section class="v-detail-section">
+        <h3>Resumen de importes</h3>
+        <div class="v-total"><span>Subtotal</span><strong>S/ {{ formatoPrecio(venta.subtotal) }}</strong></div>
+        <div class="v-total"><span>Descuento</span><strong>S/ {{ formatoPrecio(venta.descuento) }}</strong></div>
+        <div class="v-total v-total--grand"><span>Total de la venta</span><strong>S/ {{ formatoPrecio(venta.total) }}</strong></div>
+      </section>
+
+      <section class="v-detail-section">
+        <h3>Desglose de pagos</h3>
+        <div class="v-payment-breakdown">
+          @if (montoEsMayorACero(venta.monto_efectivo)) {
+            <div><span>Efectivo</span><strong>S/ {{ formatoPrecio(venta.monto_efectivo) }}</strong></div>
+          }
+          @if (montoEsMayorACero(venta.monto_tarjeta)) {
+            <div><span>Tarjeta</span><strong>S/ {{ formatoPrecio(venta.monto_tarjeta) }}</strong></div>
+          }
+          @if (montoEsMayorACero(venta.monto_transferencia)) {
+            <div><span>Transferencia</span><strong>S/ {{ formatoPrecio(venta.monto_transferencia) }}</strong></div>
+          }
+        </div>
+      </section>
+
+      @if (venta.observaciones) {
+        <section class="v-detail-section">
+          <h3>Observaciones</h3>
+          <p class="v-detail-observations">{{ venta.observaciones }}</p>
+        </section>
+      }
+    </section>
+  </div>
+}
+
+@if (ventaAAnular(); as venta) {
+  <div class="v-overlay"><section class="v-modal">
+    <header class="v-modal__head"><div><h2>Anular venta</h2><p>{{ venta.numero_factura }}</p></div><button class="v-close" (click)="ventaAAnular.set(null)">×</button></header>
+    <label class="v-label">Motivo de anulación<textarea rows="3" [ngModel]="motivoAnulacion()" (ngModelChange)="motivoAnulacion.set($event)" placeholder="Escribe el motivo obligatorio"></textarea></label>
+    <div class="v-modal__actions"><button class="v-btn v-btn--light" (click)="ventaAAnular.set(null)">Cancelar</button><button class="v-btn v-btn--danger" (click)="confirmarAnulacion()">Confirmar anulación</button></div>
+  </section></div>
+}

@@ -1,0 +1,36 @@
+<aside class="sidebar">
+  <div class="sidebar__brand">
+<div class="sidebar__brand-icon">
+<img src="/logo1.png" alt="MonoManzana">
+</div>
+    <span class="sidebar__brand-name">MonoManzana</span>
+  </div>
+  <nav class="sidebar__nav"> 
+    @for (group of menuVisible(); track $index) {
+      @if (group.group) {
+        <span class="sidebar__group-label">{{ group.group }}</span>
+      }
+      @for (item of group.items; track item.route) {
+        <a
+          class="sidebar__item"
+          [routerLink]="item.route"
+          routerLinkActive="sidebar__item--active"
+          [routerLinkActiveOptions]="{ exact: item.route === '/' }"
+        >
+          <svg class="sidebar__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path [attr.d]="iconPath(item.lucide)" />
+          </svg>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    }
+  </nav>
+
+  <div class="sidebar__footer">
+    <div class="sidebar__avatar">{{ inicialesUsuario() }}</div>
+    <div class="sidebar__user">
+      <span class="sidebar__user-name">{{ nombreUsuario() }}</span>
+      <span class="sidebar__user-role">{{ etiquetaRol() }}</span>
+    </div>
+  </div>
+</aside>

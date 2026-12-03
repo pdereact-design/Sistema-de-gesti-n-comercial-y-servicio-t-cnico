@@ -1,0 +1,81 @@
+@use './app/pages/catalogo-publico/catalogo-base';
+/* Identidad visual clara de MonoManzana */
+:root {
+  --bg-outer: #eef1f6;
+  --bg-base: #f7f9fc;
+  --bg-elevated: #ffffff;
+  --bg-card: #f8fafd;
+  --bg-hover: #f1f4f9;
+  --bg-active: #111827;
+
+  --border: #e5eaf1;
+  --border-mid: #d7dfeb;
+
+  --text-primary: #172033;
+  --text-secondary: #526078;
+  --text-dim: #8996aa;
+  --text-active: #ffffff;
+
+  --accent: #5965d8;
+  --accent-soft: #eef0ff;
+  --success: #159b68;
+  --warning: #c78318;
+  --danger: #dc4c55;
+  --info: #3976c6;
+
+  --shadow-out: 0 3px 12px rgba(24, 39, 75, 0.055);
+  --shadow-in: inset 0 1px 2px rgba(24, 39, 75, 0.035);
+  --shadow-card: 0 5px 18px rgba(24, 39, 75, 0.06);
+
+  --radius-xl: 34px;
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+  --radius-pill: 999px;
+
+  --sidebar-w: 272px;
+  --topbar-h: 76px;
+  --transition: 0.18s ease;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  min-height: 100%;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  background: var(--bg-outer);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+body { min-width: 320px; }
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+a { text-decoration: none; color: inherit; }
+
+input, button { font-family: inherit; }
+
+::selection {
+  background: rgba(89, 101, 216, 0.16);
+  color: var(--text-primary);
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: #d5dce7;
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover { background: #b9c3d2; }

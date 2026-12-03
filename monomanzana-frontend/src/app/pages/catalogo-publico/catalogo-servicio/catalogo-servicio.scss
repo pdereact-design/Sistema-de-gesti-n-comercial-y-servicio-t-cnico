@@ -1,0 +1,25 @@
+/* Página pública de servicio técnico. Conserva la paleta y los componentes del catálogo. */
+.mm-service-public { min-height:70vh; padding:38px 0 90px; background:radial-gradient(ellipse at 90% 7%,#25153f 0%,#0b0d17 42%,#08090e 76%); }
+.mm-service-public__hero { display:grid; grid-template-columns:1fr .9fr; gap:32px; align-items:stretch; border:1px solid #ffffff18; border-radius:24px; padding:35px; background:linear-gradient(120deg,#171425,#0c0e19); }
+.mm-service-public__intro { align-self:center; padding:25px 12px 25px 0; }
+.mm-service-public h1 { font-size:clamp(38px,4.7vw,65px); font-weight:850; line-height:1.11; letter-spacing:-.055em; color:#fff; margin:20px 0; }
+.mm-service-public__intro p, .mm-service-public__section>p, .mm-service-public__bottom p { color:#a4a6bd; font-size:13px; line-height:1.85; max-width:620px; }
+.mm-service-public__actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:27px; }
+.mm-service-public__image { display:grid; place-items:center; min-height:340px; border-radius:18px; overflow:hidden; background:radial-gradient(ellipse at center,#48316c 0%,#151626 72%); border:1px solid #ffffff16; }
+.mm-service-public__image img { width:100%; height:100%; max-height:450px; object-fit:cover; }
+.mm-service-public__image span { color:#b1a1d3; font-size:12px; }
+.mm-service-public__section { padding:75px 0 12px; }
+.mm-service-public__section h2 { font-size:clamp(28px,3.4vw,41px); font-weight:820; letter-spacing:-.045em; margin:15px 0; color:#fff; }
+.mm-service-public__cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-top:30px; }
+.mm-service-public__card { border:1px solid #ffffff18; background:#111421; border-radius:18px; padding:27px 24px; }
+.mm-service-public__card h3, .mm-service-public__step h3 { color:#f2efff; font-size:17px; font-weight:770; margin:0 0 11px; }
+.mm-service-public__card p, .mm-service-public__step p { color:#9d9db5; font-size:12px; line-height:1.8; }
+.mm-service-public__process { padding-bottom:45px; }
+.mm-service-public__steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-top:28px; }
+.mm-service-public__step { border-top:1px solid #7650b585; padding:22px 10px 0 0; }
+.mm-service-public__step>span { display:block; color:#ad88ee; font-weight:800; font-size:12px; margin-bottom:16px; }
+.mm-service-public__bottom { display:flex; gap:26px; justify-content:space-between; align-items:center; border:1px solid #9a63d748; border-radius:21px; background:linear-gradient(120deg,#161426,#101321); padding:35px; margin-top:35px; }
+.mm-service-public__bottom h2 { color:#fff; font-size:clamp(25px,3vw,34px); margin:14px 0; letter-spacing:-.04em; }
+.mm-service-public__bottom .mm-btn { flex-shrink:0; }
+@media(max-width:900px) { .mm-service-public__hero { grid-template-columns:1fr; } .mm-service-public__cards { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:650px) { .mm-service-public { padding:27px 0 55px; } .mm-service-public__hero { padding:21px; gap:10px; } .mm-service-public__intro { padding:15px 0; } .mm-service-public__image { min-height:245px; } .mm-service-public__section { padding-top:53px; } .mm-service-public__cards, .mm-service-public__steps { grid-template-columns:1fr; gap:12px; } .mm-service-public__bottom { padding:23px; flex-direction:column; align-items:start; } }

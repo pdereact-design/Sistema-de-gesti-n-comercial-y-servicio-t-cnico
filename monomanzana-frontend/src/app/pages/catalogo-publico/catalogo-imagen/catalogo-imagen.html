@@ -1,0 +1,9 @@
+<div class="mm-media" [class.mm-media--big]="grande()" [class.mm-media--secondary]="vistaSecundaria()" [class.mm-media--accessory]="tipo() !== 'iphone'">
+  @if (src() && src() !== imagenConError()) {
+    <img [src]="src()" [alt]="nombre()" loading="lazy" (error)="imagenConError.set(src())" />
+  } @else {
+    <div class="mm-media__fallback" aria-label="Imagen de producto aún no disponible">
+      <span class="mm-media__caption">Imagen por agregar</span>
+    </div>
+  }
+</div>

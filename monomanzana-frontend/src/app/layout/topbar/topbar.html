@@ -1,0 +1,237 @@
+
+<header class="topbar">
+  <div class="topbar__spacer"></div>
+
+  <span class="topbar__date">{{ fechaHoy() }}</span>
+
+  <button
+    class="topbar__btn"
+    type="button"
+    title="Notificaciones"
+    aria-label="Notificaciones"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/>
+    </svg>
+
+    @if (notificaciones() > 0) {
+      <span class="topbar__notif-dot"></span>
+    }
+  </button>
+
+  <button
+    class="topbar__password-btn"
+    type="button"
+    title="Cambiar mi contraseña"
+    (click)="abrirCambioPassword()"
+  >
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="11" width="18" height="10" rx="2"/>
+      <path d="M7 11V7a5 5 0 0 1 10 0v4M12 15v2"/>
+    </svg>
+    <span>Cambiar contraseña</span>
+  </button>
+
+  <div class="topbar__profile" (click)="logout()" title="Cerrar sesión">
+    <div class="topbar__avatar">{{ nombreUsuario()[0] }}</div>
+
+    <div class="topbar__info">
+      <span class="topbar__name">{{ nombreUsuario() }}</span>
+      <span class="topbar__role">{{ rolUsuario() }}</span>
+    </div>
+
+    <svg class="topbar__logout-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>
+    </svg>
+  </div>
+</header>
+
+@if (avisoPassword()) {
+  <div class="topbar__toast" role="status">
+    <span>{{ avisoPassword() }}</span>
+    <button
+      type="button"
+      aria-label="Cerrar aviso"
+      (click)="cerrarAvisoPassword()"
+    >×</button>
+  </div>
+}
+
+@if (cambioPasswordAbierto()) {
+  <div class="topbar__overlay" (click)="cerrarCambioPassword()">
+
+    <section
+      class="topbar__password-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="password-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+
+      <header class="topbar__modal-head">
+        <div>
+          <span class="topbar__eyebrow">SEGURIDAD DE LA CUENTA</span>
+          <h2 id="password-modal-title">Cambiar contraseña</h2>
+          <p>Actualiza la contraseña de tu propia cuenta.</p>
+        </div>
+
+        <button
+          class="topbar__close"
+          type="button"
+          aria-label="Cerrar"
+          [disabled]="guardandoPassword()"
+          (click)="cerrarCambioPassword()"
+        >×</button>
+      </header>
+
+      @if (errorPassword()) {
+        <div class="topbar__password-error" role="alert">
+          {{ errorPassword() }}
+        </div>
+      }
+
+      <form
+        class="topbar__password-form"
+        (ngSubmit)="guardarCambioPassword()"
+        novalidate
+      >
+
+        <!-- Contraseña actual -->
+        <label>
+          Contraseña actual
+
+          <div class="topbar__password-input-wrap">
+            <input
+              [type]="mostrarPasswordActual ? 'text' : 'password'"
+              name="passwordActual"
+              [(ngModel)]="passwordActual"
+              autocomplete="current-password"
+              placeholder="Ingresa tu contraseña actual"
+              [disabled]="guardandoPassword()"
+            />
+
+            <button
+              type="button"
+              class="topbar__password-toggle"
+              [attr.aria-label]="mostrarPasswordActual ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              (click)="mostrarPasswordActual = !mostrarPasswordActual"
+            >
+              @if (mostrarPasswordActual) {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M3 3l18 18"/>
+                  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+                  <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.8 15.8 0 0 1-3.2 4.2"/>
+                  <path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.2 0 2.3-.2 3.3-.6"/>
+                </svg>
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              }
+            </button>
+          </div>
+        </label>
+
+        <!-- Nueva contraseña -->
+        <label>
+          Nueva contraseña
+
+          <div class="topbar__password-input-wrap">
+            <input
+              [type]="mostrarPasswordNuevo ? 'text' : 'password'"
+              name="passwordNuevo"
+              [(ngModel)]="passwordNuevo"
+              autocomplete="new-password"
+              placeholder="Mínimo 8 caracteres"
+              minlength="8"
+              [disabled]="guardandoPassword()"
+            />
+
+            <button
+              type="button"
+              class="topbar__password-toggle"
+              [attr.aria-label]="mostrarPasswordNuevo ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              (click)="mostrarPasswordNuevo = !mostrarPasswordNuevo"
+            >
+              @if (mostrarPasswordNuevo) {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M3 3l18 18"/>
+                  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+                  <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.8 15.8 0 0 1-3.2 4.2"/>
+                  <path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.2 0 2.3-.2 3.3-.6"/>
+                </svg>
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              }
+            </button>
+          </div>
+        </label>
+
+        <!-- Confirmar contraseña -->
+        <label>
+          Confirmar nueva contraseña
+
+          <div class="topbar__password-input-wrap">
+            <input
+              [type]="mostrarConfirmarPassword ? 'text' : 'password'"
+              name="confirmarPassword"
+              [(ngModel)]="confirmarPassword"
+              autocomplete="new-password"
+              placeholder="Repite la nueva contraseña"
+              [disabled]="guardandoPassword()"
+            />
+
+            <button
+              type="button"
+              class="topbar__password-toggle"
+              [attr.aria-label]="mostrarConfirmarPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              (click)="mostrarConfirmarPassword = !mostrarConfirmarPassword"
+            >
+              @if (mostrarConfirmarPassword) {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M3 3l18 18"/>
+                  <path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/>
+                  <path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a15.8 15.8 0 0 1-3.2 4.2"/>
+                  <path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 7 10 7c1.2 0 2.3-.2 3.3-.6"/>
+                </svg>
+              } @else {
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                </svg>
+              }
+            </button>
+          </div>
+        </label>
+
+        <p class="topbar__password-hint">
+          La contraseña nueva debe tener al menos 8 caracteres y ser diferente a la actual.
+        </p>
+
+        <footer class="topbar__modal-actions">
+          <button
+            class="topbar__cancel"
+            type="button"
+            [disabled]="guardandoPassword()"
+            (click)="cerrarCambioPassword()"
+          >
+            Cancelar
+          </button>
+
+          <button
+            class="topbar__save"
+            type="submit"
+            [disabled]="guardandoPassword()"
+          >
+            {{ guardandoPassword() ? 'Guardando...' : 'Actualizar contraseña' }}
+          </button>
+        </footer>
+
+      </form>
+    </section>
+  </div>
+}

@@ -41,7 +41,6 @@ async function devolverStockVenta(client, detalles, usuarioId, ventaId) {
       );
       if (!v.rows[0]) throw new Error(`Variante ${d.variante_id} no encontrada al devolver stock.`);
 
-      // FOR UPDATE evita que otra operación simultánea lea el stock desactualizado
       await client.query(
         'SELECT id FROM inventario WHERE variante_id = $1 FOR UPDATE',
         [d.variante_id]
@@ -62,30 +61,103 @@ async function devolverStockVenta(client, detalles, usuarioId, ventaId) {
   }
 }
 
-// Registrar ingreso en caja por una venta. El monto es el importe en efectivo.
-async function registrarMovimientoCaja(client, { sesionId, monto, ventaId, metodoPago }) {
+// Registrar un movimiento de ingreso en caja por cada medio de pago con importe > 0.
+// Parámetros:
+//   sesionId       — id de la sesión de caja abierta
+//   montoEfectivo  — importe cobrado en efectivo (puede ser 0)
+//   montoTarjeta   — importe cobrado con tarjeta (puede ser 0)
+//   montoTransf    — importe cobrado por transferencia (puede ser 0)
+//   ventaId        — id de la venta para vincular con referencia_venta_id
+//   metodoPago     — descripción del método para el concepto
+async function registrarMovimientosCajaVenta(client, {
+  sesionId, montoEfectivo, montoTarjeta, montoTransf, ventaId, metodoPago,
+}) {
   const concepto = `Venta #${ventaId} - ${metodoPago}`;
-  await client.query(
-    `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto, referencia_venta_id)
-     VALUES ($1, 'ingreso', $2, $3, $4)`,
-    [sesionId, monto, concepto, ventaId]
-  );
+
+  if (montoEfectivo > 0) {
+    await client.query(
+      `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto, referencia_venta_id, medio_pago)
+       VALUES ($1, 'ingreso', $2, $3, $4, 'efectivo')`,
+      [sesionId, montoEfectivo, concepto, ventaId]
+    );
+  }
+  if (montoTarjeta > 0) {
+    await client.query(
+      `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto, referencia_venta_id, medio_pago)
+       VALUES ($1, 'ingreso', $2, $3, $4, 'tarjeta')`,
+      [sesionId, montoTarjeta, concepto, ventaId]
+    );
+  }
+  if (montoTransf > 0) {
+    await client.query(
+      `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto, referencia_venta_id, medio_pago)
+       VALUES ($1, 'ingreso', $2, $3, $4, 'transferencia')`,
+      [sesionId, montoTransf, concepto, ventaId]
+    );
+  }
 }
 
-// Registrar egreso en caja al anular una venta.
-// Solo revierte el importe que originalmente entró a caja (monto_efectivo).
+// Revertir en caja los importes de una venta anulada.
+// Lee los montos almacenados en la venta para registrar el egreso con el medio correcto.
+// Solo el efectivo afecta el saldo físico de caja, pero todos los medios quedan en el historial.
+async function revertirMovimientosCajaVenta(client, {
+  sesionId, montoEfectivo, montoTarjeta, montoTransf, ventaId,
+}) {
+  const concepto = `Anulación venta #${ventaId}`;
+
+  if (montoEfectivo > 0) {
+    await client.query(
+      `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto, referencia_venta_id, medio_pago)
+       VALUES ($1, 'egreso', $2, $3, $4, 'efectivo')`,
+      [sesionId, montoEfectivo, concepto, ventaId]
+    );
+  }
+  if (montoTarjeta > 0) {
+    await client.query(
+      `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto, referencia_venta_id, medio_pago)
+       VALUES ($1, 'egreso', $2, $3, $4, 'tarjeta')`,
+      [sesionId, montoTarjeta, concepto, ventaId]
+    );
+  }
+  if (montoTransf > 0) {
+    await client.query(
+      `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto, referencia_venta_id, medio_pago)
+       VALUES ($1, 'egreso', $2, $3, $4, 'transferencia')`,
+      [sesionId, montoTransf, concepto, ventaId]
+    );
+  }
+}
+
+// Alias de compatibilidad: usado por código existente que solo maneja efectivo.
+// Mantiene el comportamiento anterior sin romper integraciones actuales.
+async function registrarMovimientoCaja(client, { sesionId, monto, ventaId, metodoPago }) {
+  return registrarMovimientosCajaVenta(client, {
+    sesionId,
+    montoEfectivo:  metodoPago === 'tarjeta' || metodoPago === 'transferencia' ? 0 : monto,
+    montoTarjeta:   metodoPago === 'tarjeta'        ? monto : 0,
+    montoTransf:    metodoPago === 'transferencia'  ? monto : 0,
+    ventaId,
+    metodoPago,
+  });
+}
+
 async function revertirMovimientoCaja(client, { sesionId, monto, ventaId }) {
-  await client.query(
-    `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto, referencia_venta_id)
-     VALUES ($1, 'egreso', $2, $3, $4)`,
-    [sesionId, monto, `Anulación venta #${ventaId}`, ventaId]
-  );
+  return revertirMovimientosCajaVenta(client, {
+    sesionId,
+    montoEfectivo: monto,
+    montoTarjeta:  0,
+    montoTransf:   0,
+    ventaId,
+  });
 }
 
 module.exports = {
   generarNumeroFactura,
   descontarStockVenta,
   devolverStockVenta,
+  registrarMovimientosCajaVenta,
+  revertirMovimientosCajaVenta,
+  // Alias de compatibilidad
   registrarMovimientoCaja,
   revertirMovimientoCaja,
 };

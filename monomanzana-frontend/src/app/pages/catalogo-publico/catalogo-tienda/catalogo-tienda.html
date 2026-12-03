@@ -1,0 +1,60 @@
+<app-catalogo-marco>
+  <main class="mm-main mm-list-page">
+    <div class="mm-wrap">
+      <nav class="mm-breadcrumb" aria-label="Ruta de navegación"><a routerLink="/catalogo">Inicio</a><span>›</span><strong>Catálogo completo</strong></nav>
+      <section class="mm-list-heading">
+        <div><span class="mm-kicker">TIENDA MONOMANZANA</span><h1>Todos los productos</h1><p>Explora iPhone y accesorios registrados en nuestro sistema. Selecciona la variante que deseas consultar.</p></div>
+        <div class="mm-list-heading__deco" aria-hidden="true">MM<span>CATÁLOGO</span></div>
+      </section>
+      <div class="mm-list-toolbar">
+        <div class="mm-filters" aria-label="Filtrar categoría">
+          <button type="button" [class.is-active]="filtro() === 'todos'" (click)="elegirFiltro('todos')">Todos</button>
+          <button type="button" [class.is-active]="filtro() === 'iphone'" (click)="elegirFiltro('iphone')">iPhone</button>
+          <button type="button" [class.is-active]="filtro() === 'accesorio'" (click)="elegirFiltro('accesorio')">Accesorios</button>
+        </div>
+        <label class="mm-field mm-search-list">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" placeholder="Buscar un producto..." [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" aria-label="Buscar productos" />
+        </label>
+      </div>
+      @if (cargando()) {
+        <div class="mm-state">Cargando productos de MonoManzana…</div>
+      } @else if (error()) {
+        <div class="mm-state mm-state--error"><p>{{ error() }}</p><button class="mm-btn mm-btn--gradient" type="button" (click)="cargar()">Reintentar</button></div>
+      } @else {
+        <p class="mm-results"><strong>{{ filtrados().length }}</strong> productos encontrados</p>
+        @if (!filtrados().length) {<div class="mm-state">No encontramos productos que coincidan con tu búsqueda.</div>}
+        @else {
+          <div class="mm-product-grid mm-product-grid--store">
+            @for (producto of filtrados(); track producto.id) {
+              <article class="mm-product">
+                <a class="mm-product__media" [routerLink]="['/catalogo/producto', producto.id]" [attr.aria-label]="'Ver ' + producto.nombre">
+                  <app-catalogo-imagen [src]="imagenProducto(producto.id, variante(producto)?.id)" [tipo]="producto.tipo" [nombre]="producto.nombre" />
+                  @if (variante(producto); as actual) {<span class="mm-stock" [class.mm-stock--out]="actual.disponibilidad === 'agotado'">{{ actual.disponibilidad === 'disponible' ? 'Disponible' : 'Agotado' }}</span>}
+                </a>
+                <div class="mm-product__body">
+                  <span class="mm-product__category">{{ producto.tipo === 'iphone' ? 'IPHONE' : 'ACCESORIO' }} · {{ producto.marca || 'MonoManzana' }}</span>
+                  <h3><a [routerLink]="['/catalogo/producto', producto.id]">{{ producto.nombre }}</a></h3>
+                  @if (producto.variantes.length > 1) {
+                    <label class="mm-variant-select"><span>Variante</span><select [ngModel]="variante(producto)?.id" (ngModelChange)="elegirVariante(producto.id, $event)">
+                      @for (opcion of producto.variantes; track opcion.id) {<option [ngValue]="opcion.id">{{ descripcion(opcion) || 'Variante ' + opcion.id }}</option>}
+                    </select></label>
+                  } @else if (variante(producto); as unica) {<p class="mm-product__variant">{{ descripcion(unica) }}</p>}
+                  @if (variante(producto); as actual) {
+                    <strong class="mm-product__price">{{ precio(actual.precio_venta) }}</strong>
+                    <div class="mm-product__actions">
+                      <a class="mm-product__detail" [routerLink]="['/catalogo/producto', producto.id]">Ver producto <span>→</span></a>
+                      @if (actual.disponibilidad === 'agotado') {<span class="mm-product__buy mm-product__buy--disabled">Agotado</span>}
+                      @else if (comprar(producto); as url) {<a class="mm-product__buy" [href]="url" target="_blank" rel="noopener noreferrer">Comprar ↗</a>}
+                      @else {<span class="mm-product__buy mm-product__buy--disabled" title="WhatsApp comercial por configurar">Consultar</span>}
+                    </div>
+                  } @else {<a class="mm-product__detail" [routerLink]="['/catalogo/producto', producto.id]">Ver producto →</a>}
+                </div>
+              </article>
+            }
+          </div>
+        }
+      }
+    </div>
+  </main>
+</app-catalogo-marco>

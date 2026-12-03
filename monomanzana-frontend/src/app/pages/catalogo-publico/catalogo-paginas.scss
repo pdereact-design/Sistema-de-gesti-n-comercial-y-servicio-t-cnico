@@ -1,0 +1,56 @@
+.mm-list-page, .mm-detail-page { min-height:65vh; padding:38px 0 90px; background:radial-gradient(ellipse at 90% 7%,#25153f 0%,#0b0d17 40%,#08090e 75%); }
+.mm-list-heading { display:flex; justify-content:space-between; align-items:center; gap:28px; margin-bottom:36px; padding:33px 37px; border:1px solid #ffffff16; border-radius:23px; background:linear-gradient(112deg,#171425,#0b0e18); }
+.mm-list-heading h1 { margin:10px 0 12px; color:#fff; font-size:clamp(32px,4.8vw,51px); letter-spacing:-.06em; }
+.mm-list-heading p { color:#999cb5; max-width:620px; line-height:1.8; font-size:13px; }
+.mm-list-heading__deco { width:155px; height:135px; display:grid; place-items:center; align-content:center; gap:10px; flex-shrink:0; background:radial-gradient(circle,#60329e55,transparent 75%); color:#bda3f4; font-size:48px; font-weight:900; letter-spacing:-.08em; text-shadow:0 0 40px #a657ee; }
+.mm-list-heading__deco span { display:block; font-size:11px; letter-spacing:.19em; font-weight:650; }
+.mm-list-toolbar { display:flex; align-items:start; justify-content:space-between; gap:18px; }
+.mm-search-list { width:min(100%,330px); }
+.mm-results { margin:0 0 22px; color:#a1a1b4; font-size:12px; }
+.mm-results strong { color:#c3a0fb; }
+.mm-product-grid--store { grid-template-columns:repeat(auto-fill,minmax(205px,1fr)); }
+.mm-detail { display:grid; grid-template-columns:1.06fr .94fr; align-items:start; gap:48px; margin-top:10px; }
+.mm-detail__gallery { min-width:0; }
+.mm-detail__media { border:1px solid #ffffff17; border-radius:24px; background:#111422; position:relative; min-height:510px; overflow:hidden; }
+.mm-detail__media app-catalogo-imagen { display:block; height:510px; }
+.mm-detail__arrow { appearance:none; position:absolute; z-index:3; top:50%; transform:translateY(-50%); display:flex; align-items:center; justify-content:center; flex:0 0 auto; padding:0; width:44px; height:44px; box-sizing:border-box; border:1px solid #ffffff3b; border-radius:50%; background:#141626d9; color:#ede5ff; cursor:pointer; box-shadow:0 3px 12px #0005; transition:background .2s,border-color .2s; }
+.mm-detail__arrow svg { display:block; width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.mm-detail__arrow:hover { background:#58368c; border-color:#ac86ed; }
+.mm-detail__arrow:focus-visible { outline:2px solid #c8a6ff; outline-offset:3px; }
+.mm-detail__arrow--prev { left:15px; }
+.mm-detail__arrow--next { right:15px; }
+.mm-detail__counter { position:absolute; z-index:2; bottom:18px; right:20px; color:#e8ddfd; font-size:12px; padding:6px 11px; border-radius:99px; background:#141626c7; border:1px solid #ffffff2b; }
+.mm-detail__tag { position:absolute; left:23px; top:23px; background:#7245ca; color:#fff; border-radius:99px; padding:7px 12px; font-size:11px; font-weight:800; }
+.mm-detail__photo-note { color:#777b99; margin:12px 0; font-size:11px; }
+.mm-detail__information { padding:20px 0; }
+.mm-detail__information h1 { font-size:clamp(33px,4vw,55px); color:#fff; font-weight:860; letter-spacing:-.055em; line-height:1.2; margin:14px 0 14px; }
+.mm-detail__description { color:#a4a6bf; line-height:1.85; font-size:14px; max-width:550px; }
+.mm-detail__one-variant { color:#b4a4cf; margin:23px 0; font-size:13px; }
+.mm-detail__options { margin:28px 0; }
+.mm-detail__options h2 { color:#fff; font-size:13px; margin-bottom:14px; }
+.mm-detail__options-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.mm-detail__options-grid button { display:flex; flex-direction:column; align-items:start; gap:7px; text-align:left; padding:14px; border:1px solid #ffffff24; border-radius:13px; background:#151723; }
+.mm-detail__options-grid button.is-selected { border-color:#9163e8; background:#48316e38; box-shadow:inset 0 0 0 1px #8e55ef66; }
+.mm-detail__options-grid button:hover { border-color:#9163e8; }
+.mm-detail__options-grid strong { color:#f2eefe; font-size:12px; font-weight:720; }
+.mm-detail__options-grid small { color:#78cfa5; font-size:11px; }
+.mm-detail__options-grid small.is-out { color:#dd96ae; }
+.mm-detail__purchase { background:#131524; border:1px solid #ffffff17; border-radius:20px; padding:28px; display:flex; flex-direction:column; gap:14px; margin-top:25px; }
+.mm-detail__purchase>span:first-child { color:#a9a8bf; font-size:12px; }
+.mm-detail__purchase>strong { font-size:35px; font-weight:870; letter-spacing:-.06em; color:#fff; }
+.mm-detail__purchase .mm-btn { width:100%; border-radius:12px; margin-top:12px; }
+.mm-detail__purchase p { color:#8d90a9; font-size:11px; line-height:1.65; text-align:center; }
+.mm-detail__stock { position:static; align-self:start; }
+.mm-specs { border-radius:23px; border:1px solid #ffffff17; background:#10131e; padding:36px; margin-top:70px; }
+.mm-specs h2 { color:#fff; font-size:29px; letter-spacing:-.045em; margin:13px 0 7px; }
+.mm-specs>p { color:#9598b0; font-size:12px; margin-bottom:25px; }
+.mm-specs dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 30px; }
+.mm-specs dl>div { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid #ffffff15; padding:13px 0; }
+.mm-specs dt { color:#9597ae; font-size:12px; }
+.mm-specs dd { color:#e6e4f2; text-align:right; font-size:12px; font-weight:700; }
+.mm-specs>small { display:block; font-size:11px; color:#747794; line-height:1.7; margin-top:24px; }
+.mm-detail__return { margin-top:35px; }
+@media(max-width:870px) { .mm-detail { grid-template-columns:1fr; gap:10px; } .mm-detail__media { min-height:360px; } .mm-detail__media app-catalogo-imagen { height:420px; } .mm-list-toolbar { flex-direction:column; } .mm-search-list { width:100%; } .mm-list-heading__deco { display:none; } }
+@media(max-width:620px) { .mm-list-page,.mm-detail-page { padding:28px 0 60px; } .mm-list-heading { padding:25px 21px; } .mm-specs { padding:24px 17px; margin-top:45px; } .mm-specs dl { grid-template-columns:1fr; } .mm-detail__purchase { padding:20px; } .mm-detail__options-grid { grid-template-columns:1fr; } .mm-detail__media app-catalogo-imagen { height:340px; } }
+
+@media(max-width:620px) { .mm-detail__arrow { width:38px; height:38px; } .mm-detail__arrow svg { width:18px; height:18px; } .mm-detail__arrow--prev { left:10px; } .mm-detail__arrow--next { right:10px; } }

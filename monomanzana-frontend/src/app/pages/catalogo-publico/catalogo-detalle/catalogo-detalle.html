@@ -1,0 +1,68 @@
+<app-catalogo-marco>
+  <main class="mm-main mm-detail-page">
+    <div class="mm-wrap">
+      <nav class="mm-breadcrumb" aria-label="Ruta de navegación"><a routerLink="/catalogo">Inicio</a><span>›</span><a routerLink="/catalogo/productos">Catálogo</a><span>›</span><strong>{{ producto()?.nombre || 'Producto' }}</strong></nav>
+      @if (cargando()) {<div class="mm-state">Cargando información del producto…</div>}
+      @else if (error()) {<div class="mm-state mm-state--error"><p>{{ error() }}</p><a class="mm-btn mm-btn--gradient" routerLink="/catalogo/productos">Volver al catálogo</a></div>}
+      @else if (producto(); as item) {
+        <section class="mm-detail">
+          <div class="mm-detail__gallery">
+            <div class="mm-detail__media">
+              <app-catalogo-imagen [src]="imagenActual()" [tipo]="item.tipo" [nombre]="item.nombre" [grande]="true" [vistaSecundaria]="indiceImagen() > 0" />
+              <span class="mm-detail__tag">{{ item.tipo === 'iphone' ? 'IPHONE' : 'ACCESORIO' }}</span>
+              @if (imagenes().length > 1) {
+                <button class="mm-detail__arrow mm-detail__arrow--prev" type="button" aria-label="Ver imagen anterior" (click)="cambiarImagen(-1)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                </button>
+                <button class="mm-detail__arrow mm-detail__arrow--next" type="button" aria-label="Ver imagen siguiente" (click)="cambiarImagen(1)">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                </button>
+                <span class="mm-detail__counter" aria-live="polite">{{ indiceImagen() + 1 }} / {{ imagenes().length }}</span>
+              }
+            </div>
+            @if (!imagenes().length) {
+              <p class="mm-detail__photo-note">La fotografía se podrá incorporar sin modificar el backend.</p>
+            }
+          </div>
+          <div class="mm-detail__information">
+            <span class="mm-kicker">MONOMANZANA · {{ item.categoria || (item.tipo === 'iphone' ? 'IPHONE' : 'ACCESORIO') }}</span>
+            <h1>{{ item.nombre }}</h1>
+            @if (item.descripcion) {<p class="mm-detail__description">{{ item.descripcion }}</p>}
+            @if (item.variantes.length > 1) {
+              <div class="mm-detail__options"><h2>Elige una variante</h2><div class="mm-detail__options-grid">
+                @for (opcion of item.variantes; track opcion.id) {
+                  <button type="button" [class.is-selected]="variante()?.id === opcion.id" (click)="elegirVariante(opcion.id)">
+                    <strong>{{ descripcion(opcion) || 'Variante ' + opcion.id }}</strong>
+                    <small [class.is-out]="opcion.disponibilidad === 'agotado'">{{ opcion.disponibilidad === 'disponible' ? 'Disponible' : 'Agotado' }}</small>
+                  </button>
+                }
+              </div></div>
+            } @else if (variante(); as unica) {<p class="mm-detail__one-variant">{{ descripcion(unica) }}</p>}
+            @if (variante(); as actual) {
+              <div class="mm-detail__purchase">
+                <span>Precio publicado</span>
+                <strong>{{ precio(actual.precio_venta) }}</strong>
+                <span class="mm-stock mm-detail__stock" [class.mm-stock--out]="actual.disponibilidad === 'agotado'">{{ actual.disponibilidad === 'disponible' ? 'Disponible' : 'Agotado' }}</span>
+                @if (actual.disponibilidad === 'agotado') {<span class="mm-btn mm-btn--muted">Producto agotado</span>}
+                @else if (comprar(); as url) {<a class="mm-btn mm-btn--gradient" [href]="url" target="_blank" rel="noopener noreferrer">Comprar por WhatsApp <span>↗</span></a>}
+                @else {<span class="mm-btn mm-btn--muted">WhatsApp por configurar</span>}
+                <p>La compra se coordina por WhatsApp. Este botón no procesa pagos ni reserva unidades.</p>
+              </div>
+            } @else {<div class="mm-state">Este producto todavía no tiene variantes publicadas.</div>}
+          </div>
+        </section>
+        <section class="mm-specs">
+          <span class="mm-kicker">DETALLES DEL PRODUCTO</span>
+          <h2>Información registrada</h2>
+          <p>Mostramos únicamente los datos existentes en el catálogo de MonoManzana.</p>
+          <dl>
+            @for (fila of especificaciones(); track fila.etiqueta) {<div><dt>{{ fila.etiqueta }}</dt><dd>{{ fila.valor }}</dd></div>}
+            @if (variante(); as actual) {<div><dt>Disponibilidad</dt><dd>{{ actual.disponibilidad === 'disponible' ? 'Disponible' : 'Agotado' }}</dd></div>}
+          </dl>
+          <small>Las especificaciones de pantalla, cámara y procesador no están registradas en la API pública actual.</small>
+        </section>
+        <a class="mm-btn mm-btn--dark mm-detail__return" routerLink="/catalogo/productos">← Volver a todos los productos</a>
+      }
+    </div>
+  </main>
+</app-catalogo-marco>

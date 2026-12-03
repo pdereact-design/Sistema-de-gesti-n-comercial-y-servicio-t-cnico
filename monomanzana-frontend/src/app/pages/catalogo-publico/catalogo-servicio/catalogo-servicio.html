@@ -1,0 +1,73 @@
+<app-catalogo-marco>
+  <main class="mm-main mm-service-public">
+    <div class="mm-wrap">
+      <nav class="mm-breadcrumb" aria-label="Ruta de navegación">
+        <a routerLink="/catalogo">Inicio</a><span>›</span><strong>Servicio técnico</strong>
+      </nav>
+
+      <section class="mm-service-public__hero">
+        <div class="mm-service-public__intro">
+          <span class="mm-kicker">SERVICIO TÉCNICO MONOMANZANA</span>
+          <h1>¿Tu iPhone tiene algún problema?</h1>
+          <p>Descríbenos qué sucede con tu dispositivo. Te orientamos para solicitar una evaluación y conocer las opciones de atención disponibles.</p>
+          <div class="mm-service-public__actions">
+            @if (contactoWhatsApp; as url) {
+              <a class="mm-btn mm-btn--gradient" [href]="url" target="_blank" rel="noopener noreferrer">Consultar por WhatsApp ↗</a>
+            } @else {
+              <span class="mm-btn mm-btn--muted">WhatsApp pendiente de configuración</span>
+            }
+            <a class="mm-btn mm-btn--ghost" href="#consultas">Ver consultas frecuentes →</a>
+          </div>
+        </div>
+        <div class="mm-service-public__image">
+          @if (imagenTaller; as foto) {
+            <img [src]="foto" alt="Área de servicio técnico de MonoManzana" />
+          } @else {
+            <span>Fotografía del taller pendiente</span>
+          }
+        </div>
+      </section>
+
+      <section class="mm-service-public__section" id="consultas">
+        <span class="mm-kicker">EN QUÉ PODEMOS ORIENTARTE</span>
+        <h2>Consultas frecuentes</h2>
+        <p>Estos son algunos problemas sobre los que puedes pedir información. La posibilidad de reparación y el presupuesto se confirman después de evaluar el dispositivo.</p>
+        <div class="mm-service-public__cards">
+          @for (consulta of tiposConsulta; track consulta.titulo) {
+            <article class="mm-service-public__card">
+              <h3>{{ consulta.titulo }}</h3>
+              <p>{{ consulta.descripcion }}</p>
+            </article>
+          }
+        </div>
+      </section>
+
+      <section class="mm-service-public__section mm-service-public__process">
+        <span class="mm-kicker">CÓMO SOLICITAR ATENCIÓN</span>
+        <h2>Así puedes empezar</h2>
+        <div class="mm-service-public__steps">
+          @for (paso of pasos; track paso.numero) {
+            <article class="mm-service-public__step">
+              <span>{{ paso.numero }}</span>
+              <h3>{{ paso.titulo }}</h3>
+              <p>{{ paso.descripcion }}</p>
+            </article>
+          }
+        </div>
+      </section>
+
+      <section class="mm-service-public__bottom">
+        <div>
+          <span class="mm-kicker">HABLEMOS DE TU EQUIPO</span>
+          <h2>Solicita información sobre tu reparación.</h2>
+          <p>Indícanos el modelo de iPhone y qué falla presenta. La atención está sujeta a evaluación y confirmación del taller.</p>
+        </div>
+        @if (contactoWhatsApp; as url) {
+          <a class="mm-btn mm-btn--gradient" [href]="url" target="_blank" rel="noopener noreferrer">Escribir por WhatsApp ↗</a>
+        } @else {
+          <span class="mm-btn mm-btn--muted">WhatsApp pendiente de configuración</span>
+        }
+      </section>
+    </div>
+  </main>
+</app-catalogo-marco>

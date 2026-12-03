@@ -1,0 +1,50 @@
+<div class="mm-shell" id="top">
+  <header class="mm-header">
+    <div class="mm-header__inner">
+      <a class="mm-brand" routerLink="/catalogo" (click)="menuAbierto.set(false)" aria-label="MonoManzana, página principal">
+        <span class="mm-brand__icon"><img src="/logo1.png" alt="" /></span>
+        <span class="mm-brand__copy"><strong>Mono<span>Manzana</span></strong><small>IPHONE · ACCESORIOS · SERVICIO</small></span>
+      </a>
+
+      <button type="button" class="mm-menu-toggle" aria-label="Mostrar menú" [attr.aria-expanded]="menuAbierto()" (click)="menuAbierto.set(!menuAbierto())">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+      </button>
+
+      <nav class="mm-header__nav" [class.is-open]="menuAbierto()" aria-label="Navegación principal">
+        <a routerLink="/catalogo" [class.active]="opcionActiva('inicio')" (click)="menuAbierto.set(false)">Inicio</a>
+        <a routerLink="/catalogo/productos" [class.active]="opcionActiva('catalogo')" (click)="menuAbierto.set(false)">Catálogo</a>
+        <a routerLink="/catalogo/productos" [queryParams]="{tipo:'iphone'}" [class.active]="opcionActiva('iphone')" (click)="menuAbierto.set(false)">iPhone</a>
+        <a routerLink="/catalogo/productos" [queryParams]="{tipo:'accesorio'}" [class.active]="opcionActiva('accesorios')" (click)="menuAbierto.set(false)">Accesorios</a>
+        <a routerLink="/catalogo/servicio-tecnico" [class.active]="opcionActiva('servicio')" (click)="menuAbierto.set(false)">Servicio técnico</a>
+      </nav>
+
+      <div class="mm-header__actions">
+        <div class="mm-header__search">
+          <input type="search" placeholder="Buscar..." [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" (keydown.enter)="buscar()" aria-label="Buscar en catálogo" />
+          <button type="button" (click)="buscar()" aria-label="Buscar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5" /></svg>
+          </button>
+        </div>
+        <a class="mm-header__user" routerLink="/login" title="Acceso del personal" aria-label="Acceso del personal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        </a>
+        @if (whatsappUrl; as url) {<a class="mm-header__cta" [href]="url" target="_blank" rel="noopener noreferrer">WhatsApp <span aria-hidden="true">↗</span></a>}
+      </div>
+    </div>
+  </header>
+
+  <ng-content />
+
+  <footer class="mm-footer" id="contacto">
+    <div class="mm-footer__inner">
+      <div class="mm-footer__intro">
+        <a class="mm-brand" routerLink="/catalogo"><span class="mm-brand__icon"><img src="/logo1.png" alt="" /></span><span class="mm-brand__copy"><strong>Mono<span>Manzana</span></strong><small>IPHONE · ACCESORIOS · SERVICIO</small></span></a>
+        <p>Explora equipos y accesorios, conoce sus variantes y consulta directamente con nuestro equipo.</p>
+      </div>
+      <div class="mm-footer__column"><strong>Explorar</strong><a routerLink="/catalogo">Inicio</a><a routerLink="/catalogo/productos">Catálogo completo</a><a routerLink="/catalogo/productos" [queryParams]="{tipo:'iphone'}">iPhone</a><a routerLink="/catalogo/productos" [queryParams]="{tipo:'accesorio'}">Accesorios</a></div>
+      <div class="mm-footer__column"><strong>Atención</strong><a routerLink="/catalogo/servicio-tecnico">Servicio técnico</a>@if (whatsappUrl; as url) {<a [href]="url" target="_blank" rel="noopener noreferrer">Contactar por WhatsApp</a>}<a routerLink="/login">Acceso del personal</a></div>
+      <div class="mm-footer__callout"><strong>¿Necesitas orientación?</strong><p>Cuéntanos qué producto o servicio estás buscando.</p>@if (whatsappUrl; as url) {<a [href]="url" target="_blank" rel="noopener noreferrer">Escríbenos →</a>} @else {<small>Atención por WhatsApp pendiente de configuración.</small>}</div>
+    </div>
+    <div class="mm-footer__bottom"><span>© {{ year }} MonoManzana</span><span>Catálogo de consulta · Ventas coordinadas por WhatsApp</span></div>
+  </footer>
+</div>

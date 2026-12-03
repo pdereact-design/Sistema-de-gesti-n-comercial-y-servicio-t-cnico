@@ -1,0 +1,1017 @@
+<section class="inv">
+
+  <header class="inv__header">
+
+    <div>
+
+      <h1>Inventario</h1>
+
+      <p>Controla existencias, unidades físicas y movimientos de MonoManzana.</p>
+
+    </div>
+
+    <button type="button" class="inv-btn inv-btn--outline" (click)="refrescarVista()">
+
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+
+        <path d="M20 7v5h-5M4 17v-5h5" />
+
+        <path d="M5.6 9a7 7 0 0 1 11.6-2L20 12M4 12l2.8 5a7 7 0 0 0 11.6-2" />
+
+      </svg>
+
+      Actualizar
+
+    </button>
+
+  </header>
+
+
+
+  <nav class="inv__nav" aria-label="Módulos de catálogo">
+
+    <a routerLink="/productos">Productos</a>
+
+    <a routerLink="/categorias">Categorías</a>
+
+    <a routerLink="/modelos">Modelos iPhone</a>
+
+    <a routerLink="/variantes">Variantes</a>
+
+    <a routerLink="/inventario" class="inv__nav--active" aria-current="page">Inventario</a>
+
+  </nav>
+
+
+
+  <div class="inv__stats">
+
+    <article class="inv__stat">
+
+      <span>Variantes controladas</span>
+
+      <strong>{{ existencias().length }}</strong>
+
+      <small>Productos activos con variante activa</small>
+
+    </article>
+
+    <article class="inv__stat">
+
+      <span>Existencias disponibles</span>
+
+      <strong>{{ stockTotal() }}</strong>
+
+      <small>Unidades y cantidades registradas</small>
+
+    </article>
+
+    <article class="inv__stat">
+
+      <span>iPhones disponibles</span>
+
+      <strong>{{ totalUnidadesDisponibles() }}</strong>
+
+      <small>Unidades físicas con estado disponible</small>
+
+    </article>
+
+    <article class="inv__stat inv__stat--alert">
+
+      <span>Alertas de stock</span>
+
+      <strong>{{ totalAlertas() }}</strong>
+
+      <small>En mínimo o por debajo del mínimo</small>
+
+    </article>
+
+  </div>
+
+
+
+  @if (aviso()) {
+
+    <div class="inv__notice" role="status">
+
+      <span>{{ aviso() }}</span>
+
+      <button type="button" aria-label="Cerrar aviso" (click)="cerrarAviso()">×</button>
+
+    </div>
+
+  }
+
+
+
+  @if (error()) {
+
+    <div class="inv__error" role="alert">{{ error() }}</div>
+
+  }
+
+
+
+  <div class="inv__tabs" role="tablist" aria-label="Secciones de inventario">
+
+    <button type="button" role="tab" [attr.aria-selected]="vista() === 'existencias'" [class.inv__tab--active]="vista() === 'existencias'" (click)="cambiarVista('existencias')">
+
+      <span>Existencias</span>
+
+    </button>
+
+    <button type="button" role="tab" [attr.aria-selected]="vista() === 'unidades'" [class.inv__tab--active]="vista() === 'unidades'" (click)="cambiarVista('unidades')">
+
+      <span>Unidades iPhone</span>
+
+    </button>
+
+    <button type="button" role="tab" [attr.aria-selected]="vista() === 'movimientos'" [class.inv__tab--active]="vista() === 'movimientos'" (click)="cambiarVista('movimientos')">
+
+      <span>Movimientos</span>
+
+    </button>
+
+    <button type="button" role="tab" [attr.aria-selected]="vista() === 'alertas'" [class.inv__tab--active]="vista() === 'alertas'" (click)="cambiarVista('alertas')">
+
+      <span>Alertas <em>{{ totalAlertas() }}</em></span>
+
+    </button>
+
+  </div>
+
+
+
+  @if (vista() === 'existencias') {
+
+    <section class="inv__section">
+
+      <div class="inv__section-head">
+
+        <div>
+
+          <h2>Existencias por variante</h2>
+
+          <p>Los iPhone se cuentan por unidad física; repuestos y accesorios, por cantidad.</p>
+
+        </div>
+
+      </div>
+
+
+
+      <div class="inv__filters">
+
+        <label class="inv__search">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+
+            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+
+          </svg>
+
+          <input type="search" placeholder="Buscar producto o Codigo..." [ngModel]="busqueda" (ngModelChange)="actualizarBusqueda($event)" aria-label="Buscar existencias" />
+
+        </label>
+
+        <select [ngModel]="filtroTipo" (ngModelChange)="actualizarTipo($event)" aria-label="Filtrar por tipo">
+
+          <option value="">Todos los tipos</option>
+
+          <option value="iphone">iPhone</option>
+
+          <option value="repuesto">Repuestos</option>
+
+          <option value="accesorio">Accesorios</option>
+
+        </select>
+
+        @if (busqueda || filtroTipo) {
+
+          <button type="button" class="inv-btn inv-btn--outline" (click)="limpiarFiltros()">Limpiar</button>
+
+        }
+
+      </div>
+
+
+
+      @if (cargandoExistencias()) {
+
+        <div class="inv__state"><span class="inv__spinner"></span>Cargando existencias...</div>
+
+      } @else {
+
+        <div class="inv__table-wrap">
+
+          <table class="inv__table">
+
+            <thead>
+
+              <tr>
+
+                <th>Producto</th>
+
+                <th>Codigo</th>
+
+                <th>Tipo</th>
+
+                <th>Stock actual</th>
+
+                <th>Stock mínimo</th>
+
+                <th>Estado de stock</th>
+
+                @if (puedeGestionar()) { <th class="inv__actions">Operaciones</th> }
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              @for (item of existenciasFiltradas(); track item.variante_id) {
+
+                <tr>
+
+                  <td class="inv__product">{{ item.producto }}</td>
+
+                  <td class="inv__sku">{{ item.sku }}</td>
+
+                  <td><span class="inv__type">{{ tipoProducto(item.tipo) }}</span></td>
+
+                  <td class="inv__quantity">{{ item.stock }}</td>
+
+                  <td>{{ item.stock_minimo }}</td>
+
+                  <td>
+
+                    @if (stockBajo(item)) {
+
+                      <span class="inv__badge inv__badge--warning">Stock bajo</span>
+
+                    } @else {
+
+                      <span class="inv__badge inv__badge--ok">Disponible</span>
+
+                    }
+
+                  </td>
+
+                  @if (puedeGestionar()) {
+
+                    <td class="inv__actions">
+
+                      <button type="button" class="inv__action inv__action--entry" title="Registrar entrada" [attr.aria-label]="'Entrada para ' + item.sku" (click)="abrirOperacion('entrada', item)">＋</button>
+
+                      <button type="button" class="inv__action" title="Registrar salida" [attr.aria-label]="'Salida para ' + item.sku" (click)="abrirOperacion('salida', item)">−</button>
+
+                      @if (item.tipo !== 'iphone') {
+
+                        <button type="button" class="inv__action" title="Ajustar stock" [attr.aria-label]="'Ajustar stock de ' + item.sku" (click)="abrirOperacion('ajuste', item)">
+
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+
+                            <path d="M4 21v-7m0-4V3m8 18v-9m0-4V3m8 18v-5m0-4V3M1 14h6m2-6h6m2 8h6" />
+
+                          </svg>
+
+                        </button>
+
+                      }
+
+                    </td>
+
+                  }
+
+                </tr>
+
+              } @empty {
+
+                <tr><td class="inv__empty-cell" [attr.colspan]="puedeGestionar() ? 7 : 6">No hay existencias que coincidan con la búsqueda.</td></tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+        <p class="inv__foot">{{ existenciasFiltradas().length }} variante(s) encontradas</p>
+
+      }
+
+    </section>
+
+  }
+
+
+
+  @if (vista() === 'unidades') {
+
+    <section class="inv__section">
+
+      <div class="inv__section-head">
+
+        <div>
+
+          <h2>Unidades físicas de iPhone</h2>
+
+          <p>Consulta cada equipo por su IMEI y revisa su estado individual.</p>
+
+        </div>
+
+      </div>
+
+
+
+      <div class="inv__filters">
+
+        <label class="inv__search">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+
+            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+
+          </svg>
+
+          <input type="search" placeholder="Buscar por IMEI, producto o Codigo..." [ngModel]="busqueda" (ngModelChange)="actualizarBusqueda($event)" aria-label="Buscar unidades" />
+
+        </label>
+
+        <select [ngModel]="filtroEstadoUnidad" (ngModelChange)="actualizarEstadoUnidad($event)" aria-label="Filtrar por estado">
+
+          <option value="">Todos los estados</option>
+
+          <option value="disponible">Disponible</option>
+
+          <option value="vendido">Vendido</option>
+
+          <option value="en_servicio">En servicio</option>
+
+          <option value="dado_de_baja">Dado de baja</option>
+
+        </select>
+
+        @if (busqueda || filtroEstadoUnidad) {
+
+          <button type="button" class="inv-btn inv-btn--outline" (click)="limpiarFiltros()">Limpiar</button>
+
+        }
+
+      </div>
+
+
+
+      @if (cargandoUnidades()) {
+
+        <div class="inv__state"><span class="inv__spinner"></span>Cargando unidades...</div>
+
+      } @else {
+
+        <div class="inv__table-wrap">
+
+          <table class="inv__table">
+
+            <thead>
+
+              <tr>
+
+                <th>Producto</th>
+
+                <th>Codigo</th>
+
+                <th>Tipo ID</th>
+
+                <th>IMEI / Identificador</th>
+
+                <th>Precio compra</th>
+
+                <th>Estado</th>
+
+                <th>Fecha de ingreso</th>
+
+                @if (puedeCambiarEstadoUnidad()) { <th class="inv__actions">Acciones</th> }
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              @for (unidad of unidadesFiltradas(); track unidad.id) {
+
+                <tr>
+
+                  <td class="inv__product">{{ unidad.producto }}</td>
+
+                  <td class="inv__sku">{{ unidad.sku }}</td>
+
+                  <td>{{ unidad.tipo_identificador }}</td>
+
+                  <td class="inv__imei">{{ unidad.identificador }}</td>
+
+                  <td>S/ {{ formatoPrecio(unidad.precio_compra) }}</td>
+
+                  <td><span class="inv__badge" [class.inv__badge--ok]="unidad.estado === 'disponible'" [class.inv__badge--warning]="unidad.estado === 'en_servicio'" [class.inv__badge--muted]="unidad.estado === 'vendido' || unidad.estado === 'dado_de_baja'">{{ estadoUnidadLabel(unidad.estado) }}</span></td>
+
+                  <td>{{ formatoFecha(unidad.created_at) }}</td>
+
+                  @if (puedeCambiarEstadoUnidad()) {
+
+                    <td class="inv__actions">
+
+                      @if (puedeGestionar() && unidad.tipo_identificador === 'imei' && unidad.estado === 'disponible') {
+                        <button
+                          type="button"
+                          class="inv__action inv__action--imei"
+                          title="Editar IMEI"
+                          [attr.aria-label]="'Editar IMEI de ' + unidad.identificador"
+                          [disabled]="guardando()"
+                          (click)="abrirEdicionImei(unidad)"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                            <path d="M12 20h9" />
+                            <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" />
+                          </svg>
+                        </button>
+                      }
+
+                      @if (!esTecnico() || unidad.estado === 'disponible') {
+
+                        <button type="button" class="inv__action" title="Cambiar estado" [attr.aria-label]="'Cambiar estado de ' + unidad.identificador" [disabled]="cambiandoUnidadId() === unidad.id" (click)="abrirCambioEstado(unidad)">
+
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+
+                            <path d="M12 8v4l3 2" /><circle cx="12" cy="12" r="9" />
+
+                          </svg>
+
+                        </button>
+
+                      }
+
+                    </td>
+
+                  }
+
+                </tr>
+
+              } @empty {
+
+                <tr><td class="inv__empty-cell" [attr.colspan]="puedeCambiarEstadoUnidad() ? 8 : 7">Todavía no hay unidades físicas registradas.</td></tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+        <p class="inv__foot">{{ unidadesFiltradas().length }} unidad(es) encontrada(s)</p>
+
+      }
+
+    </section>
+
+  }
+
+
+
+  @if (vista() === 'movimientos') {
+
+    <section class="inv__section">
+
+      <div class="inv__section-head">
+
+        <div>
+
+          <h2>Historial de movimientos</h2>
+
+          <p>Últimos 100 movimientos de entrada, salida y ajuste registrados.</p>
+
+        </div>
+
+      </div>
+
+
+
+      <div class="inv__filters">
+
+        <label class="inv__search">
+
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+
+            <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
+
+          </svg>
+
+          <input type="search" placeholder="Buscar producto, Codigo o motivo..." [ngModel]="busqueda" (ngModelChange)="actualizarBusqueda($event)" aria-label="Buscar movimientos" />
+
+        </label>
+
+        <select [ngModel]="filtroMovimiento" (ngModelChange)="actualizarTipoMovimiento($event)" aria-label="Filtrar movimiento">
+
+          <option value="">Todos los movimientos</option>
+
+          <option value="entrada">Entradas</option>
+
+          <option value="salida">Salidas</option>
+
+          <option value="ajuste">Ajustes</option>
+
+        </select>
+
+        @if (busqueda || filtroMovimiento) {
+
+          <button type="button" class="inv-btn inv-btn--outline" (click)="limpiarFiltros()">Limpiar</button>
+
+        }
+
+      </div>
+
+
+
+      @if (cargandoMovimientos()) {
+
+        <div class="inv__state"><span class="inv__spinner"></span>Cargando movimientos...</div>
+
+      } @else {
+
+        <div class="inv__table-wrap">
+
+          <table class="inv__table">
+
+            <thead>
+
+              <tr>
+
+                <th>Fecha</th>
+
+                <th>Movimiento</th>
+
+                <th>Producto</th>
+
+                <th>Codigo</th>
+
+                <th>Cantidad</th>
+
+                <th>IMEI / Unidad</th>
+
+                <th>Motivo</th>
+
+                <th>Usuario</th>
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              @for (mov of movimientosFiltrados(); track mov.id) {
+
+                <tr>
+
+                  <td>{{ formatoFecha(mov.created_at) }}</td>
+
+                  <td><span class="inv__badge" [class.inv__badge--ok]="mov.tipo === 'entrada'" [class.inv__badge--warning]="mov.tipo === 'salida'" [class.inv__badge--muted]="mov.tipo === 'ajuste'">{{ tipoMovimientoLabel(mov.tipo) }}</span></td>
+
+                  <td class="inv__product">{{ mov.producto }}</td>
+
+                  <td class="inv__sku">{{ mov.sku ?? '—' }}</td>
+
+                  <td>{{ mov.cantidad }}</td>
+
+                  <td>{{ identificadorMovimiento(mov) }}</td>
+
+                  <td>{{ mov.motivo ?? '—' }}</td>
+
+                  <td>{{ mov.usuario_nombre ?? '—' }}</td>
+
+                </tr>
+
+              } @empty {
+
+                <tr><td class="inv__empty-cell" colspan="8">No hay movimientos para mostrar.</td></tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+        <p class="inv__foot">{{ movimientosFiltrados().length }} movimiento(s) mostrados</p>
+
+      }
+
+    </section>
+
+  }
+
+
+
+  @if (vista() === 'alertas') {
+
+    <section class="inv__section">
+
+      <div class="inv__section-head">
+
+        <div>
+
+          <h2>Alertas de stock</h2>
+
+          <p>Variantes cuya existencia está en el stock mínimo o por debajo de él.</p>
+
+        </div>
+
+      </div>
+
+
+
+      @if (cargandoAlertas()) {
+
+        <div class="inv__state"><span class="inv__spinner"></span>Consultando alertas...</div>
+
+      } @else {
+
+        <div class="inv__table-wrap">
+
+          <table class="inv__table">
+
+            <thead>
+
+              <tr>
+
+                <th>Producto</th>
+
+                <th>Codigo</th>
+
+                <th>Tipo</th>
+
+                <th>Stock actual</th>
+
+                <th>Stock mínimo</th>
+
+                <th>Unidades faltantes</th>
+
+                @if (puedeGestionar()) { <th class="inv__actions">Acción</th> }
+
+              </tr>
+
+            </thead>
+
+            <tbody>
+
+              @for (alerta of alertas(); track alerta.variante_id) {
+
+                <tr>
+
+                  <td class="inv__product">{{ alerta.producto }}</td>
+
+                  <td class="inv__sku">{{ alerta.sku }}</td>
+
+                  <td>{{ tipoProducto(alerta.tipo) }}</td>
+
+                  <td class="inv__quantity">{{ alerta.stock_actual }}</td>
+
+                  <td>{{ alerta.stock_minimo }}</td>
+
+                  <td><span class="inv__badge inv__badge--warning">{{ alerta.faltante }}</span></td>
+
+                  @if (puedeGestionar()) {
+
+                    <td class="inv__actions">
+
+                      @if (buscarExistencia(alerta.variante_id); as item) {
+
+                        <button type="button" class="inv-btn inv-btn--small" (click)="abrirOperacion('entrada', item)">Registrar entrada</button>
+
+                      }
+
+                    </td>
+
+                  }
+
+                </tr>
+
+              } @empty {
+
+                <tr><td class="inv__empty-cell" [attr.colspan]="puedeGestionar() ? 7 : 6">No hay alertas de stock en este momento.</td></tr>
+
+              }
+
+            </tbody>
+
+          </table>
+
+        </div>
+
+      }
+
+    </section>
+
+  }
+
+</section>
+
+
+
+@if (modalOperacion()) {
+
+  <div class="inv__overlay" (click)="cerrarModalOperacion()">
+
+    <section class="inv__modal" role="dialog" aria-modal="true" aria-labelledby="inv-modal-title" (click)="$event.stopPropagation()">
+
+      <header class="inv__modal-head">
+
+        <div>
+
+          <h2 id="inv-modal-title">
+
+            @if (modalOperacion() === 'entrada') { Registrar entrada }
+
+            @if (modalOperacion() === 'salida') { Registrar salida }
+
+            @if (modalOperacion() === 'ajuste') { Ajustar existencias }
+
+          </h2>
+
+          <p>{{ varianteSeleccionada()?.producto }} · {{ varianteSeleccionada()?.sku }}</p>
+
+        </div>
+
+        <button type="button" class="inv__close" aria-label="Cerrar" [disabled]="guardando()" (click)="cerrarModalOperacion()">×</button>
+
+      </header>
+
+
+
+      @if (errorModal()) { <div class="inv__error" role="alert">{{ errorModal() }}</div> }
+
+
+
+      <form class="inv__form" (ngSubmit)="guardarOperacion()" novalidate>
+
+        @if (varianteSeleccionada()?.tipo === 'iphone' && modalOperacion() === 'entrada') {
+
+          <div class="inv__field">
+
+            <label for="inv-imei">IMEI (15 dígitos) *</label>
+
+            <input id="inv-imei" name="identificador" type="text" inputmode="numeric" maxlength="15" minlength="15" autocomplete="off" [(ngModel)]="form.identificador" placeholder="Ej.: 354512341234567" [disabled]="guardando()" />
+
+            <small>El backend registra una unidad física por cada IMEI.</small>
+
+          </div>
+
+          <div class="inv__field">
+
+            <label for="inv-precio-compra">Precio de compra (S/)</label>
+
+            <input id="inv-precio-compra" name="precio_compra" type="number" min="0" step="0.01" [(ngModel)]="form.precio_compra" placeholder="Opcional" [disabled]="guardando()" />
+
+          </div>
+
+        } @else if (varianteSeleccionada()?.tipo === 'iphone' && modalOperacion() === 'salida') {
+
+          <div class="inv__field">
+
+            <label for="inv-imei-salida">Unidad disponible (IMEI) *</label>
+
+            <select id="inv-imei-salida" name="identificador" [(ngModel)]="form.identificador" [disabled]="guardando() || cargandoUnidadesSalida()">
+
+              <option value="">Selecciona el IMEI</option>
+
+              @for (unidad of unidadesDisponiblesSalida(); track unidad.id) {
+
+                <option [value]="unidad.identificador">{{ unidad.identificador }}</option>
+
+              }
+
+            </select>
+
+            @if (cargandoUnidadesSalida()) { <small>Consultando unidades disponibles...</small> }
+
+            @if (!cargandoUnidadesSalida() && unidadesDisponiblesSalida().length === 0) { <small>No hay unidades disponibles para esta variante.</small> }
+
+          </div>
+
+          <div class="inv__hint">La salida cambiará el estado de la unidad a «Vendido».</div>
+
+        } @else if (modalOperacion() === 'ajuste') {
+
+          <div class="inv__field">
+
+            <label for="inv-cantidad-real">Cantidad real encontrada *</label>
+
+            <input id="inv-cantidad-real" name="cantidad_real" type="number" min="0" step="1" [(ngModel)]="form.cantidad_real" [disabled]="guardando()" />
+
+            <small>Stock actual registrado: {{ varianteSeleccionada()?.stock }}.</small>
+
+          </div>
+
+        } @else {
+
+          <div class="inv__field">
+
+            <label for="inv-cantidad">Cantidad *</label>
+
+            <input id="inv-cantidad" name="cantidad" type="number" min="1" step="1" [(ngModel)]="form.cantidad" [disabled]="guardando()" />
+
+            <small>Stock actual: {{ varianteSeleccionada()?.stock }}.</small>
+
+          </div>
+
+        }
+
+
+
+        <div class="inv__field">
+
+          <label for="inv-motivo">Motivo</label>
+
+          <input id="inv-motivo" name="motivo" type="text" maxlength="200" [(ngModel)]="form.motivo" placeholder="Ej.: Compra a proveedor" [disabled]="guardando()" />
+
+        </div>
+
+
+
+        <footer class="inv__modal-actions">
+
+          <button type="button" class="inv-btn inv-btn--outline" (click)="cerrarModalOperacion()" [disabled]="guardando()">Cancelar</button>
+
+          <button type="submit" class="inv-btn inv-btn--primary" [disabled]="guardando() || (modalOperacion() === 'salida' && varianteSeleccionada()?.tipo === 'iphone' && (cargandoUnidadesSalida() || unidadesDisponiblesSalida().length === 0))">
+
+            {{ guardando() ? 'Procesando...' : 'Confirmar operación' }}
+
+          </button>
+
+        </footer>
+
+      </form>
+
+    </section>
+
+  </div>
+
+}
+
+
+
+@if (modalEstado()) {
+
+  @if (unidadSeleccionada(); as unidad) {
+
+  <div class="inv__overlay" (click)="cerrarModalEstado()">
+
+    <section class="inv__modal" role="dialog" aria-modal="true" aria-labelledby="inv-estado-title" (click)="$event.stopPropagation()">
+
+      <header class="inv__modal-head">
+
+        <div>
+
+          <h2 id="inv-estado-title">Cambiar estado de unidad</h2>
+
+          <p>{{ unidad.producto }} · {{ unidad.identificador }}</p>
+
+        </div>
+
+        <button type="button" class="inv__close" aria-label="Cerrar" [disabled]="guardando()" (click)="cerrarModalEstado()">×</button>
+
+      </header>
+
+
+
+      @if (errorModal()) { <div class="inv__error" role="alert">{{ errorModal() }}</div> }
+
+
+
+      <form class="inv__form" (ngSubmit)="guardarEstadoUnidad()" novalidate>
+
+        <div class="inv__field">
+
+          <label for="inv-estado">Nuevo estado *</label>
+
+          <select id="inv-estado" name="estado" [(ngModel)]="formEstado" [disabled]="guardando() || esTecnico()">
+
+            @if (!esTecnico()) {
+
+              <option value="disponible">Disponible</option>
+
+              <option value="vendido">Vendido</option>
+
+              <option value="en_servicio">En servicio</option>
+
+              <option value="dado_de_baja">Dado de baja</option>
+
+            } @else {
+
+              <option value="en_servicio">En servicio</option>
+
+            }
+
+          </select>
+
+          @if (esTecnico()) { <small>El rol técnico únicamente puede enviar unidades disponibles a servicio.</small> }
+
+        </div>
+
+        <div class="inv__field">
+
+          <label for="inv-estado-motivo">Motivo</label>
+
+          <input id="inv-estado-motivo" name="motivo_estado" [(ngModel)]="motivoEstado" maxlength="200" placeholder="Motivo del cambio" [disabled]="guardando()" />
+
+        </div>
+
+        <footer class="inv__modal-actions">
+
+          <button type="button" class="inv-btn inv-btn--outline" (click)="cerrarModalEstado()" [disabled]="guardando()">Cancelar</button>
+
+          <button type="submit" class="inv-btn inv-btn--primary" [disabled]="guardando()">{{ guardando() ? 'Guardando...' : 'Actualizar estado' }}</button>
+
+        </footer>
+
+      </form>
+
+    </section>
+
+  </div>
+
+  }
+
+}
+
+@if (modalImei()) {
+  @if (unidadImeiSeleccionada(); as unidad) {
+    <div class="inv__overlay" (click)="cerrarModalImei()">
+      <section
+        class="inv__modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="inv-imei-edit-title"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="inv__modal-head">
+          <div>
+            <h2 id="inv-imei-edit-title">Corregir IMEI</h2>
+            <p>{{ unidad.producto }} · {{ unidad.sku }}</p>
+          </div>
+          <button
+            type="button"
+            class="inv__close"
+            aria-label="Cerrar"
+            [disabled]="guardando()"
+            (click)="cerrarModalImei()"
+          >×</button>
+        </header>
+
+        @if (errorModal()) {
+          <div class="inv__error" role="alert">{{ errorModal() }}</div>
+        }
+
+        <form class="inv__form" (ngSubmit)="guardarImei()" novalidate>
+          <div class="inv__field">
+            <label for="inv-imei-edit">Nuevo IMEI (15 dígitos) *</label>
+            <input
+              id="inv-imei-edit"
+              name="imei_editar"
+              type="text"
+              inputmode="numeric"
+              maxlength="15"
+              minlength="15"
+              autocomplete="off"
+              [(ngModel)]="imeiForm"
+              [disabled]="guardando()"
+              placeholder="Ej.: 354512341234567"
+            />
+            <small>
+              IMEI actual: {{ unidad.identificador }}. Esta operación solo modifica el identificador; no cambia el stock ni el estado del teléfono.
+            </small>
+          </div>
+
+          <footer class="inv__modal-actions">
+            <button
+              type="button"
+              class="inv-btn inv-btn--outline"
+              (click)="cerrarModalImei()"
+              [disabled]="guardando()"
+            >Cancelar</button>
+            <button
+              type="submit"
+              class="inv-btn inv-btn--primary"
+              [disabled]="guardando()"
+            >
+              {{ guardando() ? 'Guardando...' : 'Guardar IMEI' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+}
+

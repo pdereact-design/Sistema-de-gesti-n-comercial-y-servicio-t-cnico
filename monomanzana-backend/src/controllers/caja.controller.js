@@ -10,17 +10,18 @@ const sesionAbierta = async (usuarioId) => {
   return r.rows.length > 0 ? r.rows[0] : null;
 };
 
-// Calcular el monto esperado sumando apertura + ingresos - egresos
+// Solo el efectivo físico determina el saldo real de la caja.
+// Tarjeta y transferencia se registran pero no mueven el efectivo disponible.
 const calcularMontoEsperado = async (client, sesionId, montoApertura) => {
   const r = await client.query(
     `SELECT
-       COALESCE(SUM(CASE WHEN tipo = 'ingreso' THEN monto ELSE 0 END), 0) AS total_ingresos,
-       COALESCE(SUM(CASE WHEN tipo = 'egreso'  THEN monto ELSE 0 END), 0) AS total_egresos
+       COALESCE(SUM(CASE WHEN tipo = 'ingreso' AND medio_pago = 'efectivo' THEN monto ELSE 0 END), 0) AS ingresos_efectivo,
+       COALESCE(SUM(CASE WHEN tipo = 'egreso'  AND medio_pago = 'efectivo' THEN monto ELSE 0 END), 0) AS egresos_efectivo
      FROM movimientos_caja WHERE sesion_id = $1`,
     [sesionId]
   );
-  const { total_ingresos, total_egresos } = r.rows[0];
-  return parseFloat(montoApertura) + parseFloat(total_ingresos) - parseFloat(total_egresos);
+  const { ingresos_efectivo, egresos_efectivo } = r.rows[0];
+  return parseFloat(montoApertura) + parseFloat(ingresos_efectivo) - parseFloat(egresos_efectivo);
 };
 
 // POST /api/caja/abrir
@@ -176,7 +177,7 @@ const getSesionById = async (req, res, next) => {
     }
 
     const movimientos = await pool.query(
-      `SELECT id, tipo, monto, concepto, referencia_venta_id, created_at
+      `SELECT id, tipo, monto, medio_pago, concepto, referencia_venta_id, created_at
        FROM movimientos_caja
        WHERE sesion_id = $1
        ORDER BY created_at ASC`,
@@ -196,7 +197,7 @@ const getSesionById = async (req, res, next) => {
 const registrarMovimiento = async (req, res, next) => {
   const client = await pool.connect();
   try {
-    const { tipo, monto, concepto } = req.body;
+    const { tipo, monto, concepto, medio_pago } = req.body;
 
     if (!tipo || !['ingreso', 'egreso'].includes(tipo)) {
       return res.status(400).json({ success: false, message: 'tipo debe ser ingreso o egreso.' });
@@ -204,6 +205,15 @@ const registrarMovimiento = async (req, res, next) => {
 
     if (!concepto?.trim()) {
       return res.status(400).json({ success: false, message: 'concepto es obligatorio.' });
+    }
+
+    // medio_pago es opcional; si se omite se usa efectivo (igual que el DEFAULT de la columna)
+    const medioValido = medio_pago ?? 'efectivo';
+    if (!['efectivo', 'tarjeta', 'transferencia'].includes(medioValido)) {
+      return res.status(400).json({
+        success: false,
+        message: 'medio_pago debe ser efectivo, tarjeta o transferencia.',
+      });
     }
 
     let montoValido;
@@ -230,10 +240,10 @@ const registrarMovimiento = async (req, res, next) => {
     }
 
     const result = await client.query(
-      `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO movimientos_caja (sesion_id, tipo, monto, concepto, medio_pago)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [sesionResult.rows[0].id, tipo, montoValido, concepto.trim()]
+      [sesionResult.rows[0].id, tipo, montoValido, concepto.trim(), medioValido]
     );
 
     await client.query('COMMIT');
@@ -254,7 +264,8 @@ const registrarMovimiento = async (req, res, next) => {
 // GET /api/caja/movimientos — movimientos de la sesión activa
 const getMovimientos = async (req, res, next) => {
   try {
-    const { sesion_id, tipo, limite } = req.query;
+    // Filtro adicional por medio_pago si se especifica
+    const { sesion_id, tipo, medio_pago, limite } = req.query;
     const params = [];
     const condiciones = [];
     let idx = 1;
@@ -299,11 +310,17 @@ const getMovimientos = async (req, res, next) => {
       idx++;
     }
 
+    if (medio_pago && ['efectivo', 'tarjeta', 'transferencia'].includes(medio_pago)) {
+      params.push(medio_pago);
+      condiciones.push(`m.medio_pago = $${idx}`);
+      idx++;
+    }
+
     const where = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
     const limit = Math.min(parseInt(limite, 10) || 100, 500);
 
     const result = await pool.query(
-      `SELECT m.id, m.sesion_id, m.tipo, m.monto, m.concepto,
+      `SELECT m.id, m.sesion_id, m.tipo, m.monto, m.medio_pago, m.concepto,
               m.referencia_venta_id, m.created_at
        FROM movimientos_caja m
        ${where}
@@ -355,6 +372,19 @@ const cerrarSesion = async (req, res, next) => {
     const montoEsperado = await calcularMontoEsperado(client, sesion.id, sesion.monto_apertura);
     const diferencia = montoCierre - montoEsperado;
 
+    // Calcular totales por medio de pago para incluirlos en la respuesta de cierre
+    const totalesMedio = await client.query(
+      `SELECT
+         COALESCE(SUM(CASE WHEN tipo = 'ingreso' AND medio_pago = 'efectivo'       THEN monto ELSE 0 END), 0) AS ingresos_efectivo,
+         COALESCE(SUM(CASE WHEN tipo = 'ingreso' AND medio_pago = 'tarjeta'        THEN monto ELSE 0 END), 0) AS ingresos_tarjeta,
+         COALESCE(SUM(CASE WHEN tipo = 'ingreso' AND medio_pago = 'transferencia'  THEN monto ELSE 0 END), 0) AS ingresos_transferencia,
+         COALESCE(SUM(CASE WHEN tipo = 'egreso'  AND medio_pago = 'efectivo'       THEN monto ELSE 0 END), 0) AS egresos_efectivo,
+         COALESCE(SUM(CASE WHEN tipo = 'egreso'  AND medio_pago = 'tarjeta'        THEN monto ELSE 0 END), 0) AS egresos_tarjeta,
+         COALESCE(SUM(CASE WHEN tipo = 'egreso'  AND medio_pago = 'transferencia'  THEN monto ELSE 0 END), 0) AS egresos_transferencia
+       FROM movimientos_caja WHERE sesion_id = $1`,
+      [sesion.id]
+    );
+
     // Segunda línea de defensa: verificar rowCount por si la sesión fue cerrada entre SELECT y UPDATE
     const update = await client.query(
       `UPDATE sesiones_caja
@@ -379,7 +409,10 @@ const cerrarSesion = async (req, res, next) => {
     res.json({
       success: true,
       message: 'Sesión de caja cerrada.',
-      data: update.rows[0],
+      data: {
+        ...update.rows[0],
+        resumen_medios: totalesMedio.rows[0],
+      },
     });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {}

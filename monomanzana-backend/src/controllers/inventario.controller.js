@@ -682,6 +682,117 @@ const cambiarEstadoUnidad = async (req, res, next) => {
   }
 };
 
+const actualizarImeiUnidad = async (req, res, next) => {
+  const client = await pool.connect();
+  let transaccionIniciada = false;
+
+  try {
+    const unidadId = Number.parseInt(req.params.id, 10);
+    const identificador = trimSafe(req.body?.identificador);
+
+    if (!Number.isInteger(unidadId) || unidadId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'El ID de la unidad no es válido.'
+      });
+    }
+
+    if (!identificador || !/^\d{15}$/.test(identificador)) {
+      return res.status(400).json({
+        success: false,
+        message: 'El IMEI debe contener exactamente 15 dígitos.'
+      });
+    }
+
+    await client.query('BEGIN');
+    transaccionIniciada = true;
+
+    const unidad = await client.query(
+      `SELECT id, tipo_identificador
+       FROM unidades_fisicas
+       WHERE id = $1
+       FOR UPDATE`,
+      [unidadId]
+    );
+
+    if (unidad.rows.length === 0) {
+      await client.query('ROLLBACK');
+      transaccionIniciada = false;
+
+      return res.status(404).json({
+        success: false,
+        message: 'Unidad no encontrada.'
+      });
+    }
+
+    if (unidad.rows[0].tipo_identificador !== 'imei') {
+      await client.query('ROLLBACK');
+      transaccionIniciada = false;
+
+      return res.status(400).json({
+        success: false,
+        message: 'La unidad no tiene un identificador de tipo IMEI.'
+      });
+    }
+
+    const duplicado = await client.query(
+      `SELECT id
+       FROM unidades_fisicas
+       WHERE identificador = $1
+       AND id <> $2
+       LIMIT 1`,
+      [identificador, unidadId]
+    );
+
+    if (duplicado.rows.length > 0) {
+      await client.query('ROLLBACK');
+      transaccionIniciada = false;
+
+      return res.status(409).json({
+        success: false,
+        message: 'Este IMEI ya está registrado en otro teléfono.'
+      });
+    }
+
+    const resultado = await client.query(
+      `UPDATE unidades_fisicas
+       SET identificador = $1,
+           updated_at = NOW()
+       WHERE id = $2
+       RETURNING id, variante_id, identificador, estado`,
+      [identificador, unidadId]
+    );
+
+    await client.query('COMMIT');
+    transaccionIniciada = false;
+
+    return res.json({
+      success: true,
+      message: 'IMEI actualizado correctamente.',
+      data: resultado.rows[0]
+    });
+
+  } catch (err) {
+    if (transaccionIniciada) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {}
+    }
+
+    if (err.code === '23505') {
+      return res.status(409).json({
+        success: false,
+        message: 'Este IMEI ya está registrado.'
+      });
+    }
+
+    return next(err);
+
+  } finally {
+    client.release();
+  }
+};
+
 module.exports = {
   getInventario,
   getInventarioByVariante,
@@ -692,4 +803,5 @@ module.exports = {
   salida,
   ajuste,
   cambiarEstadoUnidad,
+  actualizarImeiUnidad
 };

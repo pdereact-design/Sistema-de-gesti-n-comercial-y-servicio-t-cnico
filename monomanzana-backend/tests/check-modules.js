@@ -17,6 +17,7 @@ const modulos = [
   '../src/controllers/ventas.controller',
   '../src/controllers/caja.controller',
   '../src/controllers/servicio.controller',
+  '../src/controllers/catalogo.controller',
   '../src/services/inventario.service',
   '../src/services/ventas.service',
   '../src/services/servicio.service',
@@ -30,6 +31,7 @@ const modulos = [
   '../src/routes/ventas.routes',
   '../src/routes/caja.routes',
   '../src/routes/servicio.routes',
+  '../src/routes/catalogo.routes',
 ];
 
 let errores = 0;

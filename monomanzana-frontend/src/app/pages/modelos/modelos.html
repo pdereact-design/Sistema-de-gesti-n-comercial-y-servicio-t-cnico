@@ -1,0 +1,293 @@
+<section class="mod">
+  <header class="mod__header">
+    <div>
+      <h1>Modelos iPhone</h1>
+      <p>Administra los modelos de iPhone disponibles en MonoManzana.</p>
+    </div>
+
+    @if (puedeEditar()) {
+      <button
+        type="button"
+        class="mod-btn mod-btn--primary"
+        (click)="abrirCrear()"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        Nuevo modelo
+      </button>
+    }
+  </header>
+
+  <nav class="mod__nav" aria-label="Navegación del catálogo">
+    <a routerLink="/productos">Productos</a>
+    <a routerLink="/categorias">Categorías</a>
+    <a routerLink="/modelos" class="mod__nav-active" aria-current="page">Modelos iPhone</a>
+    <a routerLink="/variantes">Variantes</a>
+  </nav>
+
+  <div class="mod__stats">
+    <article class="mod__stat">
+      <span>Total de modelos</span>
+      <strong>{{ modelos().length }}</strong>
+    </article>
+
+    <article class="mod__stat">
+      <span>Modelos activos</span>
+      <strong>{{ totalActivos() }}</strong>
+    </article>
+
+    <article class="mod__stat">
+      <span>Modelos inactivos</span>
+      <strong>{{ totalInactivos() }}</strong>
+    </article>
+  </div>
+
+  @if (aviso()) {
+    <div class="mod__notice" role="status">
+      <span>{{ aviso() }}</span>
+      <button type="button" (click)="cerrarAviso()" aria-label="Cerrar aviso">×</button>
+    </div>
+  }
+
+  <div class="mod__filters">
+    <label class="mod__search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.35-4.35" />
+      </svg>
+      <input
+        type="search"
+        aria-label="Buscar modelos"
+        placeholder="Buscar por nombre o año..."
+        [ngModel]="busqueda"
+        (ngModelChange)="actualizarBusqueda($event)"
+      />
+    </label>
+
+    <select
+      aria-label="Filtrar por estado"
+      [ngModel]="filtroEstado"
+      (ngModelChange)="actualizarFiltro($event)"
+    >
+      <option value="">Todos los estados</option>
+      <option value="true">Activos</option>
+      <option value="false">Inactivos</option>
+    </select>
+
+    @if (busqueda || filtroEstado) {
+      <button type="button" class="mod-btn mod-btn--outline" (click)="limpiarFiltros()">
+        Limpiar filtros
+      </button>
+    }
+  </div>
+
+  @if (cargando()) {
+    <div class="mod__state">
+      <span class="mod__spinner" aria-hidden="true"></span>
+      Cargando modelos...
+    </div>
+  } @else if (error() && modelos().length === 0) {
+    <div class="mod__state mod__state--error" role="alert">
+      <p>{{ error() }}</p>
+      <button type="button" class="mod-btn mod-btn--outline" (click)="cargar()">
+        Reintentar
+      </button>
+    </div>
+  } @else {
+    @if (error()) {
+      <div class="mod__error" role="alert">{{ error() }}</div>
+    }
+
+    <div class="mod__table-wrap">
+      <table class="mod__table">
+        <thead>
+          <tr>
+            <th>Modelo</th>
+            <th>Año de lanzamiento</th>
+            <th>Estado</th>
+            @if (puedeEditar()) {
+              <th class="mod__actions">Acciones</th>
+            }
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (modelo of modelosFiltrados(); track modelo.id) {
+            <tr [class.mod__row-inactive]="!modelo.activo">
+              <td>
+                <div class="mod__model">
+                  <span class="mod__phone-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                      <rect x="5" y="2" width="14" height="20" rx="2" />
+                      <path d="M9 18h6" />
+                    </svg>
+                  </span>
+                  <strong>{{ modelo.nombre }}</strong>
+                </div>
+              </td>
+
+              <td class="mod__muted">
+                {{ modelo.anio ?? 'No especificado' }}
+              </td>
+
+              <td>
+                <span
+                  class="mod__badge"
+                  [class.mod__badge--inactive]="!modelo.activo"
+                >
+                  {{ modelo.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+
+              @if (puedeEditar()) {
+                <td class="mod__actions">
+                  <button
+                    type="button"
+                    class="mod__icon"
+                    title="Editar modelo"
+                    [attr.aria-label]="'Editar ' + modelo.nombre"
+                    (click)="abrirEditar(modelo)"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                      <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z" />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="mod__icon"
+                    [class.mod__icon--danger]="modelo.activo"
+                    [class.mod__icon--success]="!modelo.activo"
+                    [title]="modelo.activo ? 'Desactivar modelo' : 'Activar modelo'"
+                    [attr.aria-label]="(modelo.activo ? 'Desactivar ' : 'Activar ') + modelo.nombre"
+                    [disabled]="cambiandoId() !== null"
+                    (click)="cambiarEstado(modelo)"
+                  >
+                    @if (modelo.activo) {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 3l18 18" />
+                        <path d="M10.58 10.59a2 2 0 0 0 2.83 2.82" />
+                        <path d="M9.88 5.09A10.9 10.9 0 0 1 12 4.9c5 0 9 4.1 10 7.1a13.3 13.3 0 0 1-3.17 4.6" />
+                        <path d="M6.61 6.61C4.43 8.04 2.79 10.05 2 12c1 3 5 7.1 10 7.1 1.34 0 2.63-.3 3.8-.84" />
+                      </svg>
+                    } @else {
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M2 12s3.64-7 10-7 10 7 10 7-3.64 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    }
+                  </button>
+                </td>
+              }
+            </tr>
+          } @empty {
+            <tr>
+              <td [attr.colspan]="puedeEditar() ? 4 : 3" class="mod__empty-cell">
+                No se encontraron modelos.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <p class="mod__footer">
+      {{ modelosFiltrados().length }} modelo(s) encontrado(s)
+    </p>
+  }
+</section>
+
+@if (modal()) {
+  <div class="mod__overlay" (click)="cerrarModal()">
+    <section
+      class="mod__modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="mod-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="mod__modal-head">
+        <div>
+          <h2 id="mod-modal-title">
+            {{ modal() === 'crear' ? 'Nuevo modelo iPhone' : 'Editar modelo iPhone' }}
+          </h2>
+          <p>
+            {{ modal() === 'crear'
+              ? 'Registra un modelo en el catálogo.'
+              : 'Actualiza la información del modelo.' }}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          class="mod__close"
+          (click)="cerrarModal()"
+          [disabled]="guardando()"
+          aria-label="Cerrar"
+        >
+          ×
+        </button>
+      </header>
+
+      @if (errorModal()) {
+        <div class="mod__error" role="alert">{{ errorModal() }}</div>
+      }
+
+      <form class="mod__form" (ngSubmit)="guardar()" novalidate>
+        <div class="mod__field">
+          <label for="modelo-nombre">Nombre del modelo <span>*</span></label>
+          <input
+            id="modelo-nombre"
+            type="text"
+            name="nombre"
+            [(ngModel)]="form.nombre"
+            placeholder="Escriba un modelo de iPhone"
+            maxlength="100"
+            autocomplete="off"
+            [disabled]="guardando()"
+          />
+        </div>
+
+        <div class="mod__field">
+          <label for="modelo-anio">Año de lanzamiento</label>
+          <input
+            id="modelo-anio"
+            type="number"
+            name="anio"
+            [(ngModel)]="form.anio"
+            min="2007"
+            [max]="anioActual + 1"
+            placeholder="Escriba un año de lanzamiento"
+            [disabled]="guardando()"
+          />
+          <small>Campo opcional. Si lo completas, usa un año entre 2007 y {{ anioActual + 1 }}.</small>
+        </div>
+
+        <div class="mod__modal-actions">
+          <button
+            type="button"
+            class="mod-btn mod-btn--outline"
+            (click)="cerrarModal()"
+            [disabled]="guardando()"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="submit"
+            class="mod-btn mod-btn--primary"
+            [disabled]="guardando()"
+          >
+            {{ guardando()
+              ? 'Guardando...'
+              : modal() === 'crear'
+                ? 'Registrar modelo'
+                : 'Guardar cambios' }}
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+}

@@ -1,0 +1,227 @@
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.mm-media {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(130, 85, 255, .13), transparent 56%),
+    #0a0d18;
+}
+
+/*
+ * Las imágenes PNG del catálogo tienen márgenes transparentes arriba y abajo.
+ * Se amplía el lienzo dentro del marco para que el teléfono se vea completo
+ * y con un tamaño legible, sin deformar la proporción original.
+ */
+.mm-media img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  box-sizing: border-box;
+  width: auto;
+  height: 145%;
+  max-width: 100%;
+  max-height: none;
+  object-fit: contain;
+  object-position: center center;
+  padding: 0;
+  margin: 0;
+  transform: translate(-50%, -50%);
+}
+
+.mm-media__fallback {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 180px;
+}
+
+.mm-media__iphone {
+  width: 118px;
+  height: 150px;
+  position: relative;
+  transform: rotate(-9deg);
+  filter: drop-shadow(15px 18px 16px rgba(0, 0, 0, .38));
+}
+
+.mm-media__iphone-back,
+.mm-media__iphone-front {
+  position: absolute;
+  border-radius: 16px;
+  height: 126px;
+  width: 70px;
+  top: 9px;
+  border: 3px solid #444a67;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .12);
+}
+
+.mm-media__iphone-back {
+  left: 15px;
+  background: linear-gradient(135deg, #7b83a7 3%, #282c43 74%);
+}
+
+.mm-media__iphone-back i {
+  position: absolute;
+  display: block;
+  height: 15px;
+  width: 15px;
+  border-radius: 50%;
+  border: 3px solid #a1a8c2;
+  background: #141827;
+  box-shadow: inset 0 0 4px #8b5cf6;
+}
+
+.mm-media__iphone-back i:nth-child(1) { top: 12px; left: 10px; }
+.mm-media__iphone-back i:nth-child(2) { top: 33px; left: 27px; }
+.mm-media__iphone-back i:nth-child(3) { top: 52px; left: 10px; }
+
+.mm-media__iphone-front {
+  right: 12px;
+  top: 17px;
+  background: radial-gradient(ellipse at 30% 40%, #8148ca 0%, #302076 36%, #10162c 68%);
+  transform: rotate(11deg);
+  border-color: #8990a6;
+}
+
+.mm-media__iphone-front span {
+  position: absolute;
+  top: 7px;
+  left: 26px;
+  width: 16px;
+  height: 5px;
+  border-radius: 5px;
+  background: #0b0b12;
+}
+
+.mm-media__accessory {
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 136px;
+  transform: rotate(-12deg);
+  filter: drop-shadow(14px 18px 16px rgba(0, 0, 0, .3));
+}
+
+.mm-media__case {
+  width: 79px;
+  height: 122px;
+  border-radius: 22px;
+  border: 6px solid #9b92c9;
+  background: linear-gradient(155deg, #2b2447, #13162b 70%);
+  box-shadow: inset 0 0 0 2px #525077, 0 0 32px rgba(139, 92, 246, .12);
+  position: relative;
+}
+
+.mm-media__case i {
+  position: absolute;
+  top: 12px;
+  left: 10px;
+  width: 29px;
+  height: 37px;
+  border-radius: 12px;
+  background: #080a15;
+  box-shadow: inset 0 0 0 3px #69638b;
+}
+
+.mm-media__caption {
+  position: absolute;
+  bottom: 9px;
+  left: 0;
+  right: 0;
+  font-size: 10px;
+  color: #8186a5;
+  text-align: center;
+  letter-spacing: .04em;
+}
+
+.mm-media--big {
+  min-height: 0;
+}
+
+.mm-media--big img {
+  height: 145%;
+  max-width: 100%;
+}
+
+.mm-media--big .mm-media__iphone {
+  transform: rotate(-9deg) scale(1.7);
+}
+
+.mm-media--big .mm-media__accessory {
+  transform: rotate(-12deg) scale(1.7);
+}
+
+.mm-media--big .mm-media__caption {
+  bottom: 20px;
+}
+
+@media (max-width: 620px) {
+  .mm-media img {
+    height: 145%;
+    max-width: 100%;
+  }
+
+  .mm-media--big img {
+    height: 145%;
+    max-width: 100%;
+  }
+}
+
+
+/* Las fotos 2 y 3 son vistas individuales: se muestran completas, sin zoom ni recorte. */
+.mm-media--big.mm-media--secondary img {
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  width: auto;
+  object-fit: contain;
+}
+
+
+/* Los accesorios suelen tener fotos cuadradas; se muestran completas sin el zoom de los iPhone. */
+.mm-media--accessory img,
+.mm-media--big.mm-media--accessory img {
+  width: auto;
+  height: auto;
+  max-width: 86%;
+  max-height: 86%;
+  object-fit: contain;
+}
+
+@media (max-width: 620px) {
+  .mm-media--accessory img,
+  .mm-media--big.mm-media--accessory img {
+    max-width: 88%;
+    max-height: 88%;
+  }
+}
+
+
+/* En el detalle, los accesorios cuadrados deben verse completos dentro del marco. */
+.mm-media--big.mm-media--accessory img {
+  display: block;
+  width: 86%;
+  height: 86%;
+  max-width: 86%;
+  max-height: 86%;
+  padding: 0;
+  margin: 0 auto;
+  object-fit: contain !important;
+  object-position: center center;
+}

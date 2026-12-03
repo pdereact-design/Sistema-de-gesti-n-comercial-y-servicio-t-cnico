@@ -1,0 +1,397 @@
+<div class="prod">
+  <!-- ── Cabecera ── -->
+  <div class="prod__head">
+    <div>
+      <h2 class="prod__titulo">Productos</h2>
+      <p class="prod__sub">Catálogo de iPhones, repuestos y accesorios</p>
+    </div>
+    <div class="prod__head-actions">
+      @if (puedeEditar()) {
+        <button class="btn btn--primary" (click)="abrirCrear()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          Nuevo producto
+        </button>
+      }
+    </div>
+  </div>
+
+  <!-- Accesos rápidos a módulos relacionados -->
+  <nav class="prod__nav-pills" aria-label="Módulos del catálogo">
+    <a
+      routerLink="/productos"
+      class="nav-pill nav-pill--active"
+      aria-current="page">
+      Productos
+    </a>
+
+    <a routerLink="/categorias" class="nav-pill">
+      Categorías
+    </a>
+
+    <a routerLink="/modelos" class="nav-pill">
+      Modelos iPhone
+    </a>
+
+    <a routerLink="/variantes" class="nav-pill">
+      Variantes
+    </a>
+  </nav>
+
+  <!-- ── Filtros ── -->
+  <div class="prod__filters">
+    <div class="filter-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.35-4.35" />
+      </svg>
+      <input
+        type="text"
+        class="filter-search__input"
+        placeholder="Buscar por nombre o código"
+        [value]="filtroTexto"
+        (input)="onBusquedaChange($any($event.target).value)"
+      />
+    </div>
+
+    <select class="filter-select" [(ngModel)]="filtroTipo" (change)="aplicarFiltros()">
+      <option value="">Todos los tipos</option>
+      @for (t of tipos; track t) {
+        <option [value]="t">{{ labelTipo(t) }}</option>
+      }
+    </select>
+
+    <select class="filter-select" [(ngModel)]="filtroCategoria" (change)="aplicarFiltros()">
+      <option value="">Todas las categorías</option>
+      @for (c of categorias(); track c.id) {
+        <option [value]="c.id">{{ c.nombre }}</option>
+      }
+    </select>
+
+    <select class="filter-select" [(ngModel)]="filtroActivo" (change)="aplicarFiltros()">
+      <option value="">Todos los estados</option>
+      <option value="true">Activos</option>
+      <option value="false">Inactivos</option>
+    </select>
+
+    @if (filtroTexto || filtroTipo || filtroCategoria || filtroActivo) {
+      <button class="btn btn--ghost" (click)="limpiarFiltros()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+        Limpiar
+      </button>
+    }
+  </div>
+
+  <!-- ── Estado de carga / error / vacío ── -->
+  @if (cargando()) {
+    <div class="prod__estado">
+      <div class="spinner"></div>
+      <span>Cargando productos…</span>
+    </div>
+  } @else if (error()) {
+    <div class="prod__estado prod__estado--error">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 8v4M12 16h.01" />
+      </svg>
+      {{ error() }}
+      <button class="btn btn--ghost" (click)="cargarProductos()">Reintentar</button>
+    </div>
+  } @else if (productos().length === 0) {
+    <div class="prod__estado">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+        <path d="M20 6H4V4h16v2zm-2 4H6v2h12v-2zm0 4H6v2h12v-2zm0 4H6v2h12v-2z" />
+      </svg>
+      <span>No se encontraron productos</span>
+    </div>
+  } @else {
+    <!-- ── Tabla ── -->
+    <div class="prod__table-wrap">
+      <table class="prod-table">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Nombre</th>
+            <th>Tipo</th>
+            <th>Categoría</th>
+            <th>Marca</th>
+            <th>Estado</th>
+            @if (puedeEditar()) {
+              <th class="th-actions">Acciones</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of productos(); track p.id) {
+            <tr [class.row--inactivo]="!p.activo">
+              <td class="td-code">{{ p.codigo }}</td>
+              <td class="td-nombre">
+                <span>{{ p.nombre }}</span>
+                @if (p.modelo_iphone) {
+                  <span class="td-modelo">{{ p.modelo_iphone }}</span>
+                }
+              </td>
+              <td>
+                <span class="pill pill--{{ colorTipo(p.tipo) }}">{{ labelTipo(p.tipo) }}</span>
+              </td>
+              <td class="td-muted">{{ p.categoria ?? '—' }}</td>
+              <td class="td-muted">{{ p.marca ?? '—' }}</td>
+              <td>
+                <span
+                  class="pill"
+                  [class.pill--success]="p.activo"
+                  [class.pill--neutral]="!p.activo"
+                >
+                  {{ p.activo ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              @if (puedeEditar()) {
+                <td class="td-actions">
+                  <button class="icon-btn" title="Editar" (click)="abrirEditar(p)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                      <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                      <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z" />
+                    </svg>
+                  </button>
+
+                  <button
+                    class="icon-btn"
+                    [class.icon-btn--desactivar]="p.activo"
+                    [class.icon-btn--activar]="!p.activo"
+                    [title]="p.activo ? 'Desactivar producto' : 'Activar producto'"
+                    [attr.aria-label]="p.activo ? 'Desactivar producto' : 'Activar producto'"
+                    (click)="toggleEstado(p)"
+                  >
+                    @if (p.activo) {
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M3 3l18 18" />
+                        <path d="M10.58 10.59a2 2 0 0 0 2.83 2.82" />
+                        <path
+                          d="M9.88 5.09A10.9 10.9 0 0 1 12 4.9c5 0 9 4.1 10 7.1a13.3 13.3 0 0 1-3.17 4.6"
+                        />
+                        <path
+                          d="M6.61 6.61C4.43 8.04 2.79 10.05 2 12c1 3 5 7.1 10 7.1 1.34 0 2.63-.3 3.8-.84"
+                        />
+                      </svg>
+                    } @else {
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
+                        <path d="M2 12s3.64-7 10-7 10 7 10 7-3.64 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    }
+                  </button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <p class="prod__count">{{ productos().length }} producto(s) encontrado(s)</p>
+  }
+</div>
+
+<!-- ══════════ MODAL ══════════ -->
+@if (modal()) {
+  <div class="modal-overlay" (click)="cerrarModal()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <div class="modal__head">
+        <h3 class="modal__titulo">
+          {{ modal() === 'crear' ? 'Nuevo producto' : 'Editar producto' }}
+        </h3>
+        <button class="icon-btn" (click)="cerrarModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      @if (errorModal()) {
+        <div class="modal__error">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 8v4M12 16h.01" />
+          </svg>
+          {{ errorModal() }}
+        </div>
+      }
+
+      <form class="modal__form" (ngSubmit)="guardar()" novalidate>
+        <div class="form-row">
+          <div class="form-field">
+            <label for="producto-sku">Código</label>
+            <div class="sku-field">
+              <input
+                id="producto-sku"
+                type="text"
+                [ngModel]="form.codigo"
+                name="codigo"
+                placeholder="Generando código..."
+                readonly
+              />
+              <span class="sku-field__badge">
+                @if (skuCargando()) {
+                  Generando
+                } @else {
+                  Automático
+                }
+              </span>
+            </div>
+            <small class="form-hint"
+              >Las fundas se identifican por la palabra «funda» en el nombre o la categoría.</small
+            >
+          </div>
+          <div class="form-field">
+            <label>Tipo *</label>
+            <select
+              [ngModel]="form.tipo"
+              (ngModelChange)="onTipoChange($event)"
+              name="tipo"
+              [disabled]="guardando()"
+            >
+              @for (t of tipos; track t) {
+                <option [value]="t">{{ labelTipo(t) }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label>Nombre *</label>
+          <input
+            type="text"
+            [ngModel]="form.nombre"
+            (ngModelChange)="onNombreChange($event)"
+            name="nombre"
+            placeholder="Escriba el nombre"
+            [disabled]="guardando()"
+          />
+        </div>
+
+        <div class="form-row">
+          <div class="form-field">
+            <label>Categoría *</label>
+            <select
+              [ngModel]="form.categoria_id"
+              (ngModelChange)="onCategoriaChange($event)"
+              name="categoria_id"
+              [disabled]="guardando()"
+            >
+              <option [value]="0">— Seleccionar —</option>
+              @for (c of categorias(); track c.id) {
+                <option [value]="c.id">{{ c.nombre }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-field">
+            <label>Marca {{ form.tipo !== 'repuesto' ? '*' : '' }}</label>
+            <input
+              type="text"
+              [(ngModel)]="form.marca"
+              name="marca"
+              [placeholder]="form.tipo === 'iphone' ? 'Apple' : 'Marca del producto'"
+              [readonly]="form.tipo === 'iphone'"
+              [disabled]="guardando()"
+            />
+
+            @if (form.tipo === 'iphone') {
+              <small class="form-hint">
+                La marca Apple se asigna automáticamente para los iPhone.
+              </small>
+            }
+          </div>
+        </div>
+
+        @if (form.tipo === 'iphone') {
+          <div class="form-field">
+            <label>Modelo iPhone *</label>
+            <select
+              [(ngModel)]="form.modelo_iphone_id"
+              name="modelo_iphone_id"
+              [disabled]="guardando()"
+            >
+              <option [value]="null">— Seleccionar modelo —</option>
+              @for (m of modelos(); track m.id) {
+                <option [value]="m.id">
+                  {{ m.nombre }}{{ m.anio ? ' (' + m.anio + ')' : '' }}
+                </option>
+              }
+            </select>
+          </div>
+        }
+
+        @if (form.tipo === 'repuesto') {
+          <div class="form-field modelos-compatibles-field">
+            <label>Modelos compatibles *</label>
+            <p class="modelos-compatibles-hint">Selecciona todos los modelos en los que se puede utilizar este repuesto.</p>
+            <div class="modelos-compatibles-list">
+              @for (m of modelos(); track m.id) {
+                <label class="modelo-compatible-option">
+                  <input
+                    type="checkbox"
+                    [checked]="modelosCompatiblesSeleccionados().includes(m.nombre)"
+                    (change)="alternarModeloCompatible(m.nombre, $any($event.target).checked)"
+                    [disabled]="guardando()"
+                  />
+                  <span>{{ m.nombre }}{{ m.anio ? ' (' + m.anio + ')' : '' }}</span>
+                </label>
+              }
+              @empty { <p class="modelos-compatibles-hint">No hay modelos activos disponibles.</p> }
+            </div>
+            <small class="modelos-compatibles-hint">Seleccionados: {{ modelosCompatiblesSeleccionados().length }}</small>
+          </div>
+        }
+
+        <div class="form-field">
+          <label>Descripción</label>
+          <textarea
+            [(ngModel)]="form.descripcion"
+            name="descripcion"
+            rows="2"
+            placeholder="Descripción opcional del producto"
+            [disabled]="guardando()"
+          ></textarea>
+        </div>
+
+        <div class="modal__actions">
+          <button
+            type="button"
+            class="btn btn--ghost"
+            (click)="cerrarModal()"
+            [disabled]="guardando()"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="btn btn--primary"
+            [disabled]="guardando() || skuCargando() || !form.codigo"
+          >
+            @if (guardando()) {
+              <span class="spinner spinner--sm"></span>
+            }
+            {{ modal() === 'crear' ? 'Crear producto' : 'Guardar cambios' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+}

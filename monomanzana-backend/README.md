@@ -87,7 +87,7 @@ Responde con el estado del servidor y la conexión a PostgreSQL.
 
 ## Autenticación
 
-Todas las rutas (excepto `/api/health` y `/api/auth/login`) requieren un token JWT en el header:
+Todas las rutas administrativas requieren un token JWT en el header. Las excepciones públicas son `/api/health`, `/api/auth/login` y `GET /api/catalogo/publico`.
 
 ```
 Authorization: Bearer <token>
@@ -109,6 +109,14 @@ POST /api/auth/login
 | `tecnico` | Órdenes de servicio técnico asignadas |
 
 ---
+
+## Catálogo público — `/api/catalogo`
+
+| Método | Ruta | Auth | Descripción |
+|---|---|---|---|
+| GET | `/publico` | No | Consultar iPhones y accesorios activos, sus variantes, precios de venta y disponibilidad (`disponible` / `agotado`) |
+
+Filtros opcionales: `tipo=iphone` o `tipo=accesorio`, `categoria_id` y `buscar`. Los repuestos no se publican en este catálogo porque el alcance documentado contempla equipos, accesorios y servicios. La respuesta no incluye precio de compra, SKU, IMEI, cantidades exactas ni información de clientes.
 
 ## Endpoints
 

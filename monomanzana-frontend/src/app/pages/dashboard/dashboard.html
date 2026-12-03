@@ -1,0 +1,241 @@
+<div class="dash">
+  <header class="dash__head">
+    <div>
+      <p class="dash__fecha">{{ fechaHoy }}</p>
+      <h2 class="dash__saludo">{{ saludo() }}, {{ usuarioNombre() }}</h2>
+      <p class="dash__sub">{{ resumenDia() }}</p>
+    </div>
+
+    <div class="dash__head-actions">
+      <span class="live-tag">Datos del sistema</span>
+      @if (actualizadoA()) {
+        <span class="dash__updated">Actualizado {{ actualizadoA() }}</span>
+      }
+      <button class="dash-refresh" type="button" (click)="recargarDashboard()" [disabled]="cargando()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 7v5h-5M4 17v-5h5" />
+          <path d="M5.6 9a7 7 0 0 1 11.7-2L20 12M4 12l2.7 5a7 7 0 0 0 11.7-2" />
+        </svg>
+        {{ cargando() ? 'Actualizando...' : 'Actualizar' }}
+      </button>
+    </div>
+  </header>
+
+  @if (erroresCarga().length) {
+    <div class="dash__notice" role="status">
+      No se pudieron cargar algunos datos: {{ erroresCarga().join(', ') }}.
+      Los indicadores afectados aparecen como no disponibles.
+    </div>
+  }
+
+  @if (cargando()) {
+    <div class="dash__loading">Consultando información del sistema...</div>
+  }
+
+  <section class="dash__quick" aria-label="Accesos a módulos">
+    @for (a of accesos(); track a.route) {
+      <a class="quick-btn" [routerLink]="a.route">
+        <span class="quick-btn__icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path [attr.d]="a.path" />
+          </svg>
+        </span>
+        <span class="quick-btn__info">
+          <span class="quick-btn__label">{{ a.label }}</span>
+          <span class="quick-btn__desc">{{ a.desc }}</span>
+        </span>
+      </a>
+    }
+  </section>
+
+  <section class="dash__metrics" aria-label="Resumen del negocio" [class.dash__metrics--without-caja]="!puedeVerCaja()">
+    <div class="kpi-grid">
+      @for (k of kpis(); track k.titulo) {
+        <article class="kpi kpi--{{ k.color }}">
+          <div class="kpi__top">
+            <span class="kpi__icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path [attr.d]="k.icono" />
+              </svg>
+            </span>
+            <span class="kpi__tend kpi__tend--{{ k.tendencia }}">{{ k.porcentaje }}</span>
+          </div>
+          <div class="kpi__body">
+            <span class="kpi__valor">{{ k.valor }}</span>
+            <span class="kpi__titulo">{{ k.titulo }}</span>
+          </div>
+        </article>
+      }
+    </div>
+
+    @if (puedeVerCaja()) {
+    <article class="widget widget--caja">
+      <div class="widget__header">
+        <span class="widget__titulo">Mi sesión de caja</span>
+        @if (puedeVerCaja()) {
+          @if (cajaInfo().sesion) {
+            <span class="pill pill--success">Abierta</span>
+          } @else {
+            <span class="pill pill--warning">Sin sesión</span>
+          }
+        }
+      </div>
+
+      @if (cajaInfo().error) {
+        <p class="dash__empty">{{ cajaInfo().error }}</p>
+      } @else if (cajaInfo().sesion; as sesion) {
+        <div class="widget__valor">{{ formatoMoneda(efectivoEsperado()) }}</div>
+        <div class="widget__meta">Efectivo esperado en tu sesión</div>
+        <div class="widget__detail">
+          <span>Ingresos: <b>{{ formatoMoneda(ingresosCaja()) }}</b></span>
+          <span>Egresos: <b>{{ formatoMoneda(egresosCaja()) }}</b></span>
+        </div>
+        <div class="widget__meta">Apertura: {{ formatoFecha(sesion.apertura_at) }}</div>
+        <p class="chart-card__footnote">Resumen calculado con hasta 500 movimientos de esta sesión.</p>
+      } @else {
+        <div class="widget__valor">—</div>
+        <div class="widget__meta">No tienes una sesión de caja abierta.</div>
+        <a class="widget__action" routerLink="/caja">Ir a Caja</a>
+      }
+    </article>
+    }
+  </section>
+
+  <section class="dash__content-grid" aria-label="Ventas y stock" [class.dash__content-grid--single]="!puedeVerVentas()">
+    @if (puedeVerVentas()) {
+    <article class="chart-card">
+      <div class="chart-card__header">
+        <div>
+          <h3 class="chart-card__titulo">Ventas de los últimos 7 días</h3>
+          <p class="chart-card__caption">Importes de ventas completadas por día</p>
+        </div>
+        <span class="chart-card__sub">Soles (S/)</span>
+      </div>
+
+      @if (!ventasDisponibles()) {
+        <div class="dash__empty">No se pudieron consultar las ventas.</div>
+      } @else {
+        <div class="bar-chart">
+          @for (d of ventasSemanales(); track d.dia) {
+            <div class="bar-chart__col">
+              <div class="bar-chart__wrap">
+                <div
+                  class="bar-chart__bar"
+                  [class.bar-chart__bar--active]="d.valor > 0"
+                  [style.height]="pct(d.valor, d.max)"
+                  [attr.aria-label]="d.dia + ': ' + formatoMoneda(d.valor)"
+                  [title]="d.dia + ': ' + formatoMoneda(d.valor)"
+                ></div>
+              </div>
+              <span class="bar-chart__label">{{ d.dia }}</span>
+            </div>
+          }
+        </div>
+        <p class="chart-card__footnote">Cálculo basado en hasta 200 ventas devueltas por el backend durante el periodo.</p>
+      }
+    </article>
+    }
+
+    <article class="widget">
+      <div class="widget__header">
+        <span class="widget__titulo">Stock bajo</span>
+        @if (alertasDisponibles()) {
+          <span class="pill pill--warning">{{ alertasStockData().length }} alertas</span>
+        }
+      </div>
+
+      @if (!alertasDisponibles()) {
+        <div class="dash__empty">No se pudieron consultar las alertas de inventario.</div>
+      } @else {
+        <div class="stock-list">
+          @for (a of alertasStock(); track a.variante_id) {
+            <div class="stock-row">
+              <div class="stock-row__info">
+                <span class="stock-row__nombre">{{ a.producto }}</span>
+                <span class="stock-row__sku">{{ a.sku }}</span>
+              </div>
+              <span class="stock-row__num" [class.stock-row__num--cero]="esStockCero(a.stock_actual)">
+                {{ a.stock_actual }}/{{ a.stock_minimo }}
+              </span>
+            </div>
+          } @empty {
+            <div class="dash__empty">No hay productos por debajo del stock mínimo.</div>
+          }
+        </div>
+      }
+      @if (puedeVerInventario()) {
+        <a class="widget__action" routerLink="/inventario">Ver inventario</a>
+      }
+    </article>
+  </section>
+
+  @if (puedeVerVentas() || puedeVerServicio()) {
+<section class="dash__content-grid dash__content-grid--bottom" aria-label="Actividad reciente" [class.dash__content-grid--single]="!puedeVerVentas()">
+    @if (puedeVerVentas()) {
+    <article class="ventas-card">
+      <div class="card-header">
+        <h3 class="card-header__titulo">Últimas ventas (7 días)</h3>
+        @if (puedeVerVentas()) {
+          <a routerLink="/ventas" class="card-header__link">Ver ventas →</a>
+        }
+      </div>
+
+      @if (!ventasDisponibles()) {
+        <div class="dash__empty">No se pudieron consultar las ventas.</div>
+      } @else {
+        <div class="ventas-list">
+          @for (v of ventasRecientes(); track v.id) {
+            <div class="venta-row">
+              <div class="venta-row__avatar">{{ (nombreCliente(v)).charAt(0) }}</div>
+              <div class="venta-row__info">
+                <span class="venta-row__cliente">{{ nombreCliente(v) }}</span>
+                <span class="venta-row__prod">{{ v.numero_factura }} · {{ formatoFecha(v.created_at) }}</span>
+              </div>
+              <div class="venta-row__right">
+                <span class="venta-row__monto">{{ formatoMoneda(v.total) }}</span>
+                <span class="pill pill--{{ colorEstadoVenta(v.estado) }}">{{ labelEstadoVenta(v.estado) }}</span>
+              </div>
+            </div>
+          } @empty {
+            <div class="dash__empty">Todavía no hay ventas en los últimos siete días.</div>
+          }
+        </div>
+      }
+    </article>
+    }
+
+    @if (puedeVerServicio()) {
+    <article class="widget">
+      <div class="widget__header">
+        <h3 class="widget__titulo">Servicio técnico</h3>
+        @if (puedeVerServicio()) {
+          <a routerLink="/servicio" class="card-header__link">Ver órdenes →</a>
+        }
+      </div>
+
+      @if (!ordenesDisponibles()) {
+        <div class="dash__empty">No se pudieron consultar las órdenes.</div>
+      } @else {
+        <div class="orden-list">
+          @for (o of ordenesServicio(); track o.id) {
+            <div class="orden-row">
+              <div class="orden-row__info">
+                <span class="orden-row__cliente">{{ o.cliente_nombre || 'Cliente sin registrar' }} {{ o.cliente_apellido || '' }}</span>
+                <span class="orden-row__equipo">{{ o.numero_orden }} · {{ o.modelo || 'Equipo no especificado' }}</span>
+              </div>
+              <div class="orden-row__right">
+                <span class="pill pill--{{ colorPrioridad(o.prioridad) }}">{{ labelPrioridad(o.prioridad) }}</span>
+                <span class="pill pill--{{ colorEstadoOrden(o.estado) }}">{{ labelEstadoOrden(o.estado) }}</span>
+              </div>
+            </div>
+          } @empty {
+            <div class="dash__empty">No hay órdenes de servicio registradas.</div>
+          }
+        </div>
+        <p class="chart-card__footnote">Resumen calculado con hasta 200 órdenes recientes.</p>
+      }
+    </article>
+    }
+  </section>
+}
+</div>

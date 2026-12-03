@@ -1,0 +1,251 @@
+<section class="cli">
+  <header class="cli__header">
+    <div>
+      <span class="cli__eyebrow">GESTIÓN COMERCIAL</span>
+      <h1>Clientes</h1>
+      <p>Administra la información de las personas registradas en MonoManzana.</p>
+    </div>
+    @if (puedeEditar()) {
+      <button class="cli-btn cli-btn--primary" type="button" (click)="abrirCrear()">
+        <span aria-hidden="true">＋</span> Nuevo cliente
+      </button>
+    }
+  </header>
+
+  @if (aviso()) {
+    <div class="cli-alert cli-alert--success">
+      {{ aviso() }}
+      <button type="button" aria-label="Cerrar mensaje" (click)="aviso.set('')">×</button>
+    </div>
+  }
+  @if (error() && !modal()) {
+    <div class="cli-alert cli-alert--error">{{ error() }}</div>
+  }
+
+  <div class="cli-stats">
+    <article class="cli-stat">
+      <span>Total de clientes</span>
+      <strong>{{ clientes().length }}</strong>
+    </article>
+    <article class="cli-stat">
+      <span>Activos</span>
+      <strong>{{ totalActivos() }}</strong>
+    </article>
+    <article class="cli-stat">
+      <span>Inactivos</span>
+      <strong>{{ totalInactivos() }}</strong>
+    </article>
+  </div>
+
+  <section class="cli-panel">
+    <div class="cli-filters">
+      <label class="cli-search">
+        <span aria-hidden="true">⌕</span>
+        <input type="search" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)"
+          placeholder="Buscar por nombre, documento, teléfono o correo...">
+      </label>
+      <select aria-label="Filtrar por estado" [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
+        <option value="">Todos los estados</option>
+        <option value="true">Activos</option>
+        <option value="false">Inactivos</option>
+      </select>
+      <button class="cli-btn cli-btn--light" type="button" (click)="cargar()">Actualizar</button>
+    </div>
+
+    @if (cargando()) {
+      <div class="cli-state">Cargando clientes...</div>
+    } @else {
+      <div class="cli-table-wrap">
+        <table class="cli-table">
+          <thead>
+            <tr>
+              <th>Cliente</th>
+              <th>DNI / RUC</th>
+              <th>Teléfono</th>
+              <th>Correo</th>
+              <th>Estado</th>
+              <th class="cli-table__actions">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (cliente of clientesFiltrados(); track cliente.id) {
+              <tr>
+                <td>
+                  <strong>{{ nombreCompleto(cliente) }}</strong>
+                  @if (cliente.direccion) { <small>{{ cliente.direccion }}</small> }
+                </td>
+                <td>{{ cliente.cedula || '—' }}</td>
+                <td>{{ cliente.telefono || '—' }}</td>
+                <td>{{ cliente.email || '—' }}</td>
+                <td><span class="cli-status" [class.cli-status--off]="!cliente.activo">
+                  {{ cliente.activo ? 'Activo' : 'Inactivo' }}
+                </span></td>
+                <td class="cli-actions">
+                  <button class="cli-action" type="button" (click)="verHistorial(cliente)">Historial</button>
+                  @if (puedeEditar()) {
+                    <button class="cli-action" type="button" (click)="abrirEditar(cliente)" aria-label="Editar cliente">Editar</button>
+                  }
+                  @if (puedeCambiarEstado()) {
+                    <button class="cli-action" type="button" [disabled]="cambiandoId() === cliente.id"
+                      (click)="cambiarEstado(cliente)">
+                      {{ cliente.activo ? 'Desactivar' : 'Activar' }}
+                    </button>
+                  }
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="cli-empty">
+                {{ busqueda() || filtroEstado() ? 'No hay clientes que coincidan con los filtros.' : 'Todavía no hay clientes registrados.' }}
+              </td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="cli-footer">{{ clientesFiltrados().length }} cliente(s) encontrado(s)</footer>
+    }
+  </section>
+</section>
+
+@if (modal()) {
+  <div class="cli-overlay" (click)="cerrarModal()">
+    <section class="cli-modal" role="dialog" aria-modal="true" [attr.aria-label]="modal() === 'crear' ? 'Nuevo cliente' : 'Editar cliente'"
+      (click)="$event.stopPropagation()">
+      <header class="cli-modal__head">
+        <div>
+          <span class="cli__eyebrow">{{ modal() === 'crear' ? 'NUEVO REGISTRO' : 'ACTUALIZACIÓN' }}</span>
+          <h2>{{ modal() === 'crear' ? 'Registrar cliente' : 'Editar cliente' }}</h2>
+          <p>Completa los datos de contacto del cliente.</p>
+        </div>
+        <button class="cli-close" type="button" (click)="cerrarModal()" aria-label="Cerrar">×</button>
+      </header>
+
+      @if (error()) { <div class="cli-alert cli-alert--error">{{ error() }}</div> }
+
+      <div class="cli-form">
+        <div class="cli-form__row">
+          <label>Nombre *
+            <input type="text" maxlength="100" [(ngModel)]="form.nombre" placeholder="Nombres">
+          </label>
+          <label>Apellido *
+            <input type="text" maxlength="100" [(ngModel)]="form.apellido" placeholder="Apellidos">
+          </label>
+        </div>
+        <div class="cli-form__row">
+          <label>DNI / RUC
+            <input type="text" maxlength="20" [(ngModel)]="form.cedula" placeholder="Número de documento">
+          </label>
+          <label>Teléfono
+            <input type="tel" maxlength="20" [(ngModel)]="form.telefono" placeholder="Número de contacto">
+          </label>
+        </div>
+        <label>Correo electrónico
+          <input type="email" maxlength="150" [(ngModel)]="form.email" placeholder="correo@ejemplo.com">
+        </label>
+        <label>Dirección
+          <textarea rows="3" [(ngModel)]="form.direccion" placeholder="Dirección del cliente"></textarea>
+        </label>
+        <p class="cli-hint">Ingresa al menos un documento o un teléfono para identificar al cliente.</p>
+      </div>
+
+      <footer class="cli-modal__actions">
+        <button class="cli-btn cli-btn--light" type="button" [disabled]="guardando()" (click)="cerrarModal()">Cancelar</button>
+        <button class="cli-btn cli-btn--primary" type="button" [disabled]="guardando()" (click)="guardar()">
+          {{ guardando() ? 'Guardando...' : (modal() === 'crear' ? 'Registrar cliente' : 'Guardar cambios') }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}
+
+
+@if (clienteHistorial(); as cliente) {
+  <div class="cli-overlay" (click)="cerrarHistorial()">
+    <section class="cli-modal cli-modal--history" role="dialog" aria-modal="true"
+      aria-label="Historial de compras del cliente" (click)="$event.stopPropagation()">
+      <header class="cli-modal__head">
+        <div>
+          <span class="cli__eyebrow">HISTORIAL COMERCIAL</span>
+          <h2>{{ nombreCompleto(cliente) }}</h2>
+          <p>
+            {{ cliente.cedula || 'Sin documento' }}
+            @if (cliente.telefono) { · {{ cliente.telefono }} }
+          </p>
+        </div>
+        <button class="cli-close" type="button" (click)="cerrarHistorial()" aria-label="Cerrar">×</button>
+      </header>
+
+      <div class="cli-history-stats">
+        <article class="cli-stat">
+          <span>Compras completadas</span>
+          <strong>{{ cantidadCompras() }}</strong>
+        </article>
+        <article class="cli-stat">
+          <span>Total comprado</span>
+          <strong>S/ {{ formatoPrecio(totalComprado()) }}</strong>
+        </article>
+      </div>
+
+      @if (cargandoHistorial()) {
+        <div class="cli-state">Cargando historial de compras...</div>
+      } @else if (errorHistorial() && !detalleVenta()) {
+        <div class="cli-alert cli-alert--error">{{ errorHistorial() }}</div>
+      } @else {
+        <div class="cli-history-heading">
+          <h3>Operaciones registradas</h3>
+          <span>{{ ventasCliente().length }} operación(es)</span>
+        </div>
+        <div class="cli-history-list">
+          @for (venta of ventasCliente(); track venta.id) {
+            <article class="cli-history-item">
+              <div class="cli-history-item__main">
+                <div>
+                  <strong>{{ venta.numero_factura }}</strong>
+                  <small>{{ formatoFechaHistorial(venta.created_at) }} · {{ venta.metodo_pago | titlecase }}</small>
+                </div>
+                <div class="cli-history-item__amount">
+                  <strong>S/ {{ formatoPrecio(venta.total) }}</strong>
+                  <span class="cli-status" [class.cli-status--off]="venta.estado === 'anulada'">
+                    {{ venta.estado | titlecase }}
+                  </span>
+                </div>
+              </div>
+              <button class="cli-action" type="button"
+                [disabled]="cargandoDetalleId() === venta.id"
+                (click)="verDetalleCompra(venta)">
+                {{ cargandoDetalleId() === venta.id ? 'Cargando...' : 'Ver productos' }}
+              </button>
+            </article>
+          } @empty {
+            <div class="cli-empty">Este cliente todavía no tiene compras registradas.</div>
+          }
+        </div>
+      }
+
+      @if (errorHistorial() && detalleVenta()) {
+        <div class="cli-alert cli-alert--error">{{ errorHistorial() }}</div>
+      }
+      @if (detalleVenta(); as detalle) {
+        <section class="cli-purchase-detail">
+          <div class="cli-history-heading">
+            <h3>{{ detalle.numero_factura }}</h3>
+            <button class="cli-action" type="button" (click)="cerrarDetalleCompra()">Cerrar detalle</button>
+          </div>
+          <p class="cli-purchase-date">{{ formatoFechaHistorial(detalle.created_at) }}</p>
+          @for (item of detalle.detalle; track item.id) {
+            <div class="cli-purchase-product">
+              <div>
+                <strong>{{ item.producto }}</strong>
+                <small>{{ item.sku }} · Cantidad {{ item.cantidad }}@if (item.imei) { · IMEI {{ item.imei }} }</small>
+              </div>
+              <b>S/ {{ formatoPrecio(item.subtotal) }}</b>
+            </div>
+          }
+          <div class="cli-purchase-total">
+            <span>Total de la operación</span>
+            <strong>S/ {{ formatoPrecio(detalle.total) }}</strong>
+          </div>
+        </section>
+      }
+    </section>
+  </div>
+}
