@@ -29,6 +29,9 @@
       <button type="button" [class.rep__tab--active]="vista() === 'servicios'" (click)="cambiarVista('servicios')">
         Servicios pendientes
       </button>
+      <button type="button" [class.rep__tab--active]="vista() === 'auditoria'" (click)="cambiarVista('auditoria')">
+        Auditoría
+      </button>
     </nav>
 
     @if (vista() === 'ventas') {
@@ -225,6 +228,52 @@
             </table>
           </div>
           <p class="rep__footnote">Se consultan hasta 200 órdenes por cada estado pendiente, de acuerdo con el límite del backend.</p>
+        }
+      </section>
+    }
+
+    @if (vista() === 'auditoria') {
+      <section class="rep__panel">
+        <div class="rep__panel-head">
+          <div>
+            <h2>Auditoría</h2>
+            <p>Registro de acciones importantes realizadas en el sistema.</p>
+          </div>
+          <span class="rep__count">{{ eventosAuditoria().length }} eventos</span>
+        </div>
+
+        @if (cargandoAuditoria()) {
+          <div class="rep__state">Cargando auditoría...</div>
+        } @else if (errorAuditoria()) {
+          <div class="rep__state rep__state--error">{{ errorAuditoria() }}</div>
+        } @else if (eventosAuditoria().length === 0) {
+          <div class="rep__state">No hay eventos de auditoría registrados.</div>
+        } @else {
+          <div class="rep__table-wrap">
+            <table class="rep__table">
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Usuario</th>
+                  <th>Módulo</th>
+                  <th>Registro</th>
+                  <th>Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (evento of eventosAuditoria(); track evento.id) {
+                  <tr>
+                    <td>{{ fecha(evento.created_at) }}</td>
+                    <td class="rep__primary">{{ nombreUsuarioAuditoria(evento) }}</td>
+                    <td>{{ etiquetaTablaAuditoria(evento.tabla) }}</td>
+                    <td>{{ evento.registro_id ?? '—' }}</td>
+                    <td><span class="rep__badge rep__badge--info">{{ etiquetaAccionAuditoria(evento.accion) }}</span></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="rep__footnote">Se muestran los 200 eventos más recientes.</p>
         }
       </section>
     }

@@ -28,34 +28,34 @@ export class Sidebar {
   private readonly menu = signal<MenuGroup[]>([
     {
       items: [
-        { label: 'Dashboard', route: '/', lucide: 'layout-dashboard', roles: ['admin', 'ventas', 'almacen', 'tecnico'] },
-        { label: 'Productos', route: '/productos', lucide: 'package', roles: ['admin', 'almacen'] },
-        { label: 'Categorías', route: '/categorias', lucide: 'tag', roles: ['admin', 'almacen'] },
-        { label: 'Modelos iPhone', route: '/modelos', lucide: 'smartphone', roles: ['admin', 'almacen'] },
-        { label: 'Variantes', route: '/variantes', lucide: 'layers', roles: ['admin', 'almacen'] },
+        { label: 'Dashboard', route: '/admin', lucide: 'layout-dashboard', roles: ['admin', 'ventas', 'almacen', 'tecnico'] },
+        { label: 'Productos', route: '/admin/productos', lucide: 'package', roles: ['admin', 'almacen'] },
+        { label: 'Categorías', route: '/admin/categorias', lucide: 'tag', roles: ['admin', 'almacen'] },
+        { label: 'Modelos iPhone', route: '/admin/modelos', lucide: 'smartphone', roles: ['admin', 'almacen'] },
+        { label: 'Variantes', route: '/admin/variantes', lucide: 'layers', roles: ['admin', 'almacen'] },
         // El técnico puede consultar equipos y actualizar su estado durante el servicio.
-        { label: 'Inventario', route: '/inventario', lucide: 'boxes', roles: ['admin', 'almacen', 'tecnico'] },
+        { label: 'Inventario', route: '/admin/inventario', lucide: 'boxes', roles: ['admin', 'almacen', 'tecnico'] },
       ],
     },
     {
       group: 'Comercial',
       items: [
-        { label: 'Ventas', route: '/ventas', lucide: 'shopping-cart', roles: ['admin', 'ventas'] },
-        { label: 'Clientes', route: '/clientes', lucide: 'users', roles: ['admin', 'ventas', 'tecnico'] },
-        { label: 'Caja', route: '/caja', lucide: 'wallet', roles: ['admin', 'ventas'] },
+        { label: 'Ventas', route: '/admin/ventas', lucide: 'shopping-cart', roles: ['admin', 'ventas'] },
+        { label: 'Clientes', route: '/admin/clientes', lucide: 'users', roles: ['admin', 'ventas', 'tecnico'] },
+        { label: 'Caja', route: '/admin/caja', lucide: 'wallet', roles: ['admin', 'ventas'] },
       ],
     },
     {
       group: 'Administración',
       items: [
-        { label: 'Reportes', route: '/reportes', lucide: 'chart-column', roles: ['admin'] },
-        { label: 'Usuarios', route: '/usuarios', lucide: 'user-cog', roles: ['admin'] },
+        { label: 'Reportes', route: '/admin/reportes', lucide: 'chart-column', roles: ['admin'] },
+        { label: 'Usuarios', route: '/admin/usuarios', lucide: 'user-cog', roles: ['admin'] },
       ],
     },
     {
       group: 'Operaciones',
       items: [
-        { label: 'Servicio Técnico', route: '/servicio', lucide: 'wrench', roles: ['admin', 'ventas', 'tecnico'] },
+        { label: 'Servicio Técnico', route: '/admin/servicio', lucide: 'wrench', roles: ['admin', 'ventas', 'tecnico'] },
       ],
     },
   ]);

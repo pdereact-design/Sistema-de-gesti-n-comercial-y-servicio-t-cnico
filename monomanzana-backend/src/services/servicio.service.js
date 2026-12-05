@@ -10,9 +10,12 @@ function generarNumeroOrden() {
 // Transiciones de estado permitidas.
 const TRANSICIONES = {
   recibido: ['diagnostico', 'cancelado'],
-  diagnostico: ['en_reparacion', 'esperando_repuesto', 'cancelado'],
-  en_reparacion: ['esperando_repuesto', 'listo'],
-  esperando_repuesto: ['en_reparacion'],
+  diagnostico: ['presupuesto', 'en_reparacion', 'esperando_repuesto', 'cancelado'],
+  presupuesto: ['aprobado', 'diagnostico', 'cancelado'],
+  aprobado: ['en_reparacion', 'cancelado'],
+  en_reparacion: ['esperando_repuesto', 'revision_final', 'listo'],
+  esperando_repuesto: ['en_reparacion', 'revision_final'],
+  revision_final: ['listo', 'en_reparacion'],
   listo: ['entregado'],
   entregado: [],
   cancelado: [],

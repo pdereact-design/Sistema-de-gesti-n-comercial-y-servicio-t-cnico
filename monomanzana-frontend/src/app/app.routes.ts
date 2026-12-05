@@ -21,18 +21,34 @@ import { CatalogoServicio } from './pages/catalogo-publico/catalogo-servicio/cat
 
 import { adminGuard, authGuard, publicGuard, roleGuard } from './core/guards/auth.guard';
 
+// Zona pública: catálogo y servicio técnico no requieren sesión.
+// Zona administrativa: todo lo demás vive bajo /admin y exige autenticación.
 export const routes: Routes = [
-  { path: 'catalogo', component: CatalogoPublico },
-  { path: 'catalogo/productos', component: CatalogoTienda },
-  { path: 'catalogo/producto/:id', component: CatalogoDetalle },
+  { path: '', component: CatalogoPublico },
+  { path: 'catalogo', component: CatalogoTienda },
+  // Compatibilidad con enlaces antiguos del catálogo.
+  { path: 'catalogo/productos', redirectTo: '/catalogo', pathMatch: 'full' },
+  { path: 'catalogo/producto/:slug', component: CatalogoDetalle },
   { path: 'catalogo/servicio-tecnico', component: CatalogoServicio },
   {
     path: 'login',
     component: Login,
     canActivate: [publicGuard],
   },
+  // Redirecciones de rutas administrativas anteriores al prefijo /admin.
+  { path: 'productos', redirectTo: '/admin/productos', pathMatch: 'full' },
+  { path: 'categorias', redirectTo: '/admin/categorias', pathMatch: 'full' },
+  { path: 'modelos', redirectTo: '/admin/modelos', pathMatch: 'full' },
+  { path: 'variantes', redirectTo: '/admin/variantes', pathMatch: 'full' },
+  { path: 'inventario', redirectTo: '/admin/inventario', pathMatch: 'full' },
+  { path: 'caja', redirectTo: '/admin/caja', pathMatch: 'full' },
+  { path: 'ventas', redirectTo: '/admin/ventas', pathMatch: 'full' },
+  { path: 'clientes', redirectTo: '/admin/clientes', pathMatch: 'full' },
+  { path: 'servicio', redirectTo: '/admin/servicio', pathMatch: 'full' },
+  { path: 'reportes', redirectTo: '/admin/reportes', pathMatch: 'full' },
+  { path: 'usuarios', redirectTo: '/admin/usuarios', pathMatch: 'full' },
   {
-    path: '',
+    path: 'admin',
     component: MainLayout,
     canActivate: [authGuard],
     children: [

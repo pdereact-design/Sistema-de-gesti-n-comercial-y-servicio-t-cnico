@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 // GET /api/modelos?activo=true
 const getModelos = async (req, res, next) => {
@@ -72,6 +73,8 @@ const createModelo = async (req, res, next) => {
       [nombre.trim(), anio || null]
     );
 
+    registrarAuditoria(req.user, 'modelos_iphone', result.rows[0].id, 'crear', null, result.rows[0]);
+
     res.status(201).json({ success: true, data: result.rows[0], message: 'Modelo registrado correctamente.' });
   } catch (err) {
     next(err);
@@ -99,6 +102,11 @@ const updateModelo = async (req, res, next) => {
       return res.status(409).json({ success: false, message: 'Ya existe otro modelo con ese nombre.' });
     }
 
+    const actual = await pool.query('SELECT * FROM modelos_iphone WHERE id = $1', [id]);
+    if (actual.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Modelo no encontrado.' });
+    }
+
     const result = await pool.query(
       'UPDATE modelos_iphone SET nombre = $1, anio = $2 WHERE id = $3 RETURNING id, nombre, anio, activo',
       [nombre.trim(), anio || null, id]
@@ -107,6 +115,8 @@ const updateModelo = async (req, res, next) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Modelo no encontrado.' });
     }
+
+    registrarAuditoria(req.user, 'modelos_iphone', id, 'editar', actual.rows[0], result.rows[0]);
 
     res.json({ success: true, data: result.rows[0], message: 'Modelo actualizado correctamente.' });
   } catch (err) {
@@ -135,6 +145,8 @@ const toggleEstadoModelo = async (req, res, next) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Modelo no encontrado.' });
     }
+
+    registrarAuditoria(req.user, 'modelos_iphone', id, 'estado', { activo: !activo }, result.rows[0]);
 
     const estado = activo ? 'activado' : 'desactivado';
     res.json({ success: true, data: result.rows[0], message: `Modelo ${estado} correctamente.` });

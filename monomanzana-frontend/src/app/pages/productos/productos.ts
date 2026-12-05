@@ -14,6 +14,8 @@ import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import {
+  EMPTY,
+  catchError,
   debounceTime,
   distinctUntilChanged,
   Subject,
@@ -97,9 +99,18 @@ export class Productos implements OnInit {
       .pipe(
         debounceTime(350),
         distinctUntilChanged(),
-        tap(() => this.cargando.set(true)),
+        tap(() => {
+          this.cargando.set(true);
+          this.error.set('');
+        }),
         switchMap(texto =>
-          this.svc.getProductos(this.buildFiltros(texto))
+          this.svc.getProductos(this.buildFiltros(texto)).pipe(
+            catchError(err => {
+              this.error.set(err.error?.message ?? 'Error al buscar productos.');
+              this.cargando.set(false);
+              return EMPTY;
+            })
+          )
         ),
         takeUntilDestroyed(this.destroyRef)
       )
@@ -109,9 +120,7 @@ export class Productos implements OnInit {
           this.cargando.set(false);
         },
         error: err => {
-          this.error.set(
-            err.error?.message ?? 'Error al buscar productos.'
-          );
+          this.error.set(err.error?.message ?? 'Error al buscar productos.');
           this.cargando.set(false);
         }
       });

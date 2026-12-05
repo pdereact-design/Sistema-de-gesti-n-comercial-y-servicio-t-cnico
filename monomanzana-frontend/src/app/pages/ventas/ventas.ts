@@ -8,9 +8,14 @@ import { InventarioService } from '../../core/services/inventario.service';
 import { CajaService } from '../../core/services/caja.service';
 import { VariantesService } from '../../core/services/variantes.service';
 import { ClientesService } from '../../core/services/clientes.service';
+import { ProductosService } from '../../core/services/productos.service';
+import { UsuariosService } from '../../core/services/usuarios.service';
+import { AuthService } from '../../core/services/auth.service';
 import type { StockInventario, UnidadFisica } from '../../core/models/inventario.models';
 import type { MetodoPagoVenta, CrearVentaPayload, Venta, VentaDetalle } from '../../core/models/venta.models';
 import type { Cliente } from '../../core/models/cliente.models';
+import type { Producto } from '../../core/models/producto.models';
+import type { UsuarioSistema } from '../../core/models/usuario.models';
 
 interface ItemCarrito {
   variante_id: number;
@@ -34,6 +39,9 @@ export class Ventas implements OnInit {
   private readonly cajaService = inject(CajaService);
   private readonly variantesService = inject(VariantesService);
   private readonly clientesService = inject(ClientesService);
+  private readonly productosService = inject(ProductosService);
+  private readonly usuariosService = inject(UsuariosService);
+  protected readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly ventas = signal<Venta[]>([]);
@@ -60,6 +68,14 @@ export class Ventas implements OnInit {
   protected readonly motivoAnulacion = signal('');
   protected readonly ventaAAnular = signal<Venta | null>(null);
   protected filtroEstado: '' | 'completada' | 'anulada' = '';
+  protected filtroMetodo: '' | MetodoPagoVenta = '';
+  protected filtroProductoId = '';
+  protected filtroUsuarioId = '';
+  protected filtroFechaDesde = '';
+  protected filtroFechaHasta = '';
+  protected readonly catalogoProductos = signal<Producto[]>([]);
+  protected readonly usuarios = signal<UsuarioSistema[]>([]);
+  protected readonly esAdmin = computed(() => this.auth.tieneRol('admin'));
 
   protected readonly clientesFiltrados = computed(() => {
     const q = this.normalizarTexto(this.busquedaCliente());
@@ -99,6 +115,25 @@ export class Ventas implements OnInit {
     this.cargarProductos();
     this.comprobarCaja();
     this.cargarClientes();
+    this.cargarOpcionesFiltro();
+  }
+
+  private cargarOpcionesFiltro(): void {
+    this.productosService.getProductos({})
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: respuesta => this.catalogoProductos.set(respuesta.data ?? []),
+        error: () => this.catalogoProductos.set([])
+      });
+
+    if (this.esAdmin()) {
+      this.usuariosService.listar()
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: respuesta => this.usuarios.set(respuesta.data ?? []),
+          error: () => this.usuarios.set([])
+        });
+    }
   }
 
   private cargarClientes(): void {
@@ -116,7 +151,15 @@ export class Ventas implements OnInit {
 
   protected cargarVentas(): void {
     this.cargando.set(true);
-    this.ventasService.listar({ estado: this.filtroEstado || undefined, limite: 100 })
+    this.ventasService.listar({
+      estado: this.filtroEstado || undefined,
+      metodo_pago: this.filtroMetodo || undefined,
+      producto_id: this.filtroProductoId ? Number(this.filtroProductoId) : undefined,
+      usuario_id: this.esAdmin() && this.filtroUsuarioId ? Number(this.filtroUsuarioId) : undefined,
+      fecha_desde: this.filtroFechaDesde || undefined,
+      fecha_hasta: this.filtroFechaHasta || undefined,
+      limite: 100
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: r => { this.ventas.set(r.data ?? []); this.cargando.set(false); },
@@ -227,11 +270,6 @@ export class Ventas implements OnInit {
     this.carrito.update(items => items.filter(i => !(i.variante_id === varianteId && i.identificador === identificador)));
   }
 
-  protected actualizarPrecio(item: ItemCarrito, valor: number): void {
-    const precio = Math.max(0, Number(valor) || 0);
-    this.carrito.update(items => items.map(i => i === item ? { ...i, precio } : i));
-  }
-
   protected actualizarCantidad(item: ItemCarrito, valor: number): void {
     const cantidad = Math.max(1, Math.min(item.stock, Math.floor(Number(valor) || 1)));
     this.carrito.update(items => items.map(i => i === item ? { ...i, cantidad } : i));
@@ -305,7 +343,7 @@ export class Ventas implements OnInit {
   protected formatoFecha(valor: string): string { return new Date(valor).toLocaleString('es-PE'); }
   protected nombreCliente(v: Venta): string { return [v.cliente_nombre, v.cliente_apellido].filter(Boolean).join(' ') || 'Público general'; }
   private normalizarTexto(valor: string | number | null | undefined): string {
-    return String(valor ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().trim();
+    return String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   }
   protected mensajeError(e: HttpErrorResponse, fallback: string): string { return e.error?.message ?? fallback; }
 }

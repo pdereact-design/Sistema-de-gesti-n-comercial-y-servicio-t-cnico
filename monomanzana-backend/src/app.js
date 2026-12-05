@@ -17,6 +17,7 @@ const ventasRoutes     = require('./routes/ventas.routes');
 const cajaRoutes       = require('./routes/caja.routes');
 const servicioRoutes   = require('./routes/servicio.routes');
 const catalogoRoutes    = require('./routes/catalogo.routes');
+const auditoriaRoutes   = require('./routes/auditoria.routes');
 
 const app = express();
 
@@ -57,6 +58,7 @@ app.use('/api/ventas',     ventasRoutes);
 app.use('/api/caja',       cajaRoutes);
 app.use('/api/servicio',   servicioRoutes);
 app.use('/api/catalogo',   catalogoRoutes);
+app.use('/api/auditoria',  auditoriaRoutes);
 
 // Ruta no encontrada
 app.use((req, res) => {
@@ -67,9 +69,14 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Servidor iniciado en http://localhost:${PORT}`);
-  console.log(`Entorno: ${process.env.NODE_ENV || 'development'}`);
-});
+
+// Solo abrir el puerto cuando el archivo se ejecuta directamente.
+// Las pruebas importan `app` y levantan su propio servidor en puerto 0.
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`Servidor iniciado en http://localhost:${PORT}`);
+    console.log(`Entorno: ${process.env.NODE_ENV || 'development'}`);
+  });
+}
 
 module.exports = app;

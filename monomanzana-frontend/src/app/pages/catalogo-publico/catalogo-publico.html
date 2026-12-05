@@ -11,7 +11,7 @@
           <h1 id="inicio-titulo">Tu próximo iPhone.<br /><span>Tu próximo nivel.</span></h1>
           <p>Explora iPhone, accesorios y soluciones para tu dispositivo. Consulta los precios y variantes reales de MonoManzana en un solo lugar.</p>
           <div class="mm-hero__actions">
-            <a class="mm-btn mm-btn--gradient" routerLink="/catalogo/productos">Explorar catálogo <span aria-hidden="true">→</span></a>
+            <a class="mm-btn mm-btn--gradient" routerLink="/catalogo">Explorar catálogo <span aria-hidden="true">→</span></a>
             <a class="mm-btn mm-btn--ghost" routerLink="/catalogo/servicio-tecnico">Servicio técnico <span aria-hidden="true">↗</span></a>
           </div>
           <div class="mm-hero__features">
@@ -47,17 +47,17 @@
       <div class="mm-wrap">
         <div class="mm-section__heading">
           <div><span class="mm-kicker">EXPLORA NUESTRAS CATEGORÍAS</span><h2>Encuentra lo que buscas</h2></div>
-          <a class="mm-text-link" routerLink="/catalogo/productos">Ver catálogo completo <span>→</span></a>
+          <a class="mm-text-link" routerLink="/catalogo">Ver catálogo completo <span>→</span></a>
         </div>
         <div class="mm-category-grid">
-          <a class="mm-category" routerLink="/catalogo/productos" [queryParams]="{tipo:'iphone'}">
+          <a class="mm-category" routerLink="/catalogo" [queryParams]="{tipo:'iphone'}">
             <div class="mm-category__visual">
               @if (imagenSeccion('iphone'); as foto) { <img [src]="foto" alt="Categoría iPhone" /> }
               @else { <div class="mm-category__placeholder">Foto de iPhone por agregar</div> }
             </div>
             <span><strong>iPhone</strong><small>Ver equipos <b>↗</b></small></span>
           </a>
-          <a class="mm-category" routerLink="/catalogo/productos" [queryParams]="{tipo:'accesorio'}">
+          <a class="mm-category" routerLink="/catalogo" [queryParams]="{tipo:'accesorio'}">
             <div class="mm-category__visual">
               @if (imagenSeccion('accesorios'); as foto) { <img [src]="foto" alt="Categoría accesorios" /> }
               @else { <div class="mm-category__placeholder"></div> }
@@ -79,12 +79,13 @@
       <div class="mm-wrap">
         <div class="mm-section__heading">
           <div><span class="mm-kicker">TIENDA MONOMANZANA</span><h2>Explora nuestros productos</h2><p>Equipos y accesorios consultados directamente desde el sistema.</p></div>
-          <a class="mm-text-link" routerLink="/catalogo/productos">Ver todos <span>→</span></a>
+          <a class="mm-text-link" routerLink="/catalogo">Ver todos <span>→</span></a>
         </div>
         <div class="mm-filters" aria-label="Filtrar productos">
           <button type="button" [class.is-active]="filtro() === 'todos'" (click)="cambiarFiltro('todos')">Todos</button>
           <button type="button" [class.is-active]="filtro() === 'iphone'" (click)="cambiarFiltro('iphone')">iPhone</button>
           <button type="button" [class.is-active]="filtro() === 'accesorio'" (click)="cambiarFiltro('accesorio')">Accesorios</button>
+          <button type="button" [class.is-active]="filtro() === 'repuesto'" (click)="cambiarFiltro('repuesto')">Repuestos</button>
         </div>
         @if (cargando()) {
           <div class="mm-state">Cargando el catálogo de MonoManzana…</div>
@@ -96,13 +97,13 @@
           <div class="mm-product-grid">
             @for (producto of productosDestacados(); track producto.id) {
               <article class="mm-product">
-                <a class="mm-product__media" [routerLink]="['/catalogo/producto', producto.id]" [attr.aria-label]="'Ver ' + producto.nombre">
-                  <app-catalogo-imagen [tipo]="producto.tipo" [src]="imagenProducto(producto.id, varianteSeleccionada(producto)?.id)" [nombre]="producto.nombre" />
+                <a class="mm-product__media" [routerLink]="['/catalogo/producto', producto.slug || producto.id]" [attr.aria-label]="'Ver ' + producto.nombre">
+                  <app-catalogo-imagen [tipo]="producto.tipo" [src]="imagenProducto(producto, varianteSeleccionada(producto)?.id)" [nombre]="producto.nombre" />
                   @if (varianteSeleccionada(producto); as actual) {<span class="mm-stock" [class.mm-stock--out]="actual.disponibilidad === 'agotado'">{{ etiquetaDisponibilidad(actual) }}</span>}
                 </a>
                 <div class="mm-product__body">
                   <span class="mm-product__category">{{ nombreTipo(producto.tipo) }} · {{ producto.marca || 'MonoManzana' }}</span>
-                  <h3><a [routerLink]="['/catalogo/producto', producto.id]">{{ producto.nombre }}</a></h3>
+                  <h3><a [routerLink]="['/catalogo/producto', producto.slug || producto.id]">{{ producto.nombre }}</a></h3>
                   @if (producto.variantes.length > 1) {
                     <label class="mm-variant-select"><span>Variante</span><select [ngModel]="varianteSeleccionada(producto)?.id" (ngModelChange)="seleccionarVariante(producto.id, $event)">
                       @for (opcion of producto.variantes; track opcion.id) {<option [ngValue]="opcion.id">{{ descripcionVariante(opcion) || 'Variante ' + opcion.id }}</option>}
@@ -113,19 +114,19 @@
                   @if (varianteSeleccionada(producto); as actual) {
                     <strong class="mm-product__price">{{ precio(actual.precio_venta) }}</strong>
                     <div class="mm-product__actions">
-                      <a class="mm-product__detail" [routerLink]="['/catalogo/producto', producto.id]">Ver producto <span>→</span></a>
+                      <a class="mm-product__detail" [routerLink]="['/catalogo/producto', producto.slug || producto.id]">Ver producto <span>→</span></a>
                       @if (actual.disponibilidad === 'agotado') {
                         <span class="mm-product__buy mm-product__buy--disabled">Agotado</span>
                       } @else if (enlaceCompra(producto); as url) {
                         <a class="mm-product__buy" [href]="url" target="_blank" rel="noopener noreferrer">Comprar ↗</a>
                       } @else { <span class="mm-product__buy mm-product__buy--disabled" title="Configura el WhatsApp comercial">Consultar</span> }
                     </div>
-                  } @else {<a class="mm-product__detail" [routerLink]="['/catalogo/producto', producto.id]">Ver producto →</a>}
+                  } @else {<a class="mm-product__detail" [routerLink]="['/catalogo/producto', producto.slug || producto.id]">Ver producto →</a>}
                 </div>
               </article>
             }
           </div>
-          <div class="mm-products-footer"><a class="mm-btn mm-btn--dark" routerLink="/catalogo/productos">Ver todos los productos <span>→</span></a></div>
+          <div class="mm-products-footer"><a class="mm-btn mm-btn--dark" routerLink="/catalogo">Ver todos los productos <span>→</span></a></div>
         }
       </div>
     </section>

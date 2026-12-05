@@ -11,9 +11,11 @@ const fs   = require('fs');
 const LOG = path.join(__dirname, 'resultados.txt');
 
 const suites = [
+  'tests/funcional/acceso.test.js',
   'tests/funcional/caja.test.js',
   'tests/funcional/ventas.test.js',
   'tests/funcional/servicio.test.js',
+  'tests/funcional/validaciones.test.js',
 ];
 
 let fallos = 0;

@@ -1,23 +1,31 @@
 
-import { Component, signal, inject, computed } from '@angular/core';
+import { Component, OnInit, signal, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { InventarioService } from '../../core/services/inventario.service';
+import type { AlertaInventario } from '../../core/models/inventario.models';
 
 @Component({
   selector: 'app-topbar',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './topbar.html',
   styleUrl: './topbar.scss',
 })
-export class Topbar {
+export class Topbar implements OnInit {
   private readonly auth = inject(AuthService);
+  private readonly inventario = inject(InventarioService);
 
   protected readonly busqueda = signal('');
-  protected readonly notificaciones = signal(3);
+  protected readonly notificacionesAbiertas = signal(false);
+  protected readonly alertas = signal<AlertaInventario[]>([]);
+  protected readonly cargandoAlertas = signal(false);
+  protected readonly errorAlertas = signal(false);
+  private alertasCargadas = false;
 
   protected readonly fechaHoy = signal(
-    new Date().toLocaleDateString('es-EC', {
+    new Date().toLocaleDateString('es-PE', {
       weekday: 'long',
       day: 'numeric',
       month: 'long',
@@ -46,6 +54,44 @@ export class Topbar {
   protected readonly rolUsuario = computed(
     () => this.auth.usuario()?.rol ?? ''
   );
+
+  ngOnInit(): void {
+    this.cargarAlertas();
+  }
+
+  protected toggleNotificaciones(): void {
+    const abrir = !this.notificacionesAbiertas();
+    this.notificacionesAbiertas.set(abrir);
+    if (abrir && !this.alertasCargadas) this.cargarAlertas();
+  }
+
+  protected cerrarNotificaciones(): void {
+    this.notificacionesAbiertas.set(false);
+  }
+
+  private cargarAlertas(): void {
+    if (this.cargandoAlertas()) return;
+    this.cargandoAlertas.set(true);
+    this.errorAlertas.set(false);
+
+    this.inventario.listarAlertas().subscribe({
+      next: (respuesta) => {
+        this.alertas.set(Array.isArray(respuesta.data) ? respuesta.data : []);
+        this.alertasCargadas = true;
+        this.cargandoAlertas.set(false);
+      },
+      error: () => {
+        this.errorAlertas.set(true);
+        this.cargandoAlertas.set(false);
+      },
+    });
+  }
+
+  protected readonly totalAlertas = computed(() => this.alertas().length);
+
+  protected alertaTexto(alerta: AlertaInventario): string {
+    return `${alerta.producto} · stock ${alerta.stock_actual} / mínimo ${alerta.stock_minimo}`;
+  }
 
   protected abrirCambioPassword(): void {
     this.passwordActual = '';

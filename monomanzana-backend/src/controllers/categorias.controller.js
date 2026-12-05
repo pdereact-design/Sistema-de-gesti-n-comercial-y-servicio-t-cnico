@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 // GET /api/categorias?activo=true
 const getCategorias = async (req, res, next) => {
@@ -72,6 +73,8 @@ const createCategoria = async (req, res, next) => {
       [nombre.trim(), descripcion?.trim() || null]
     );
 
+    registrarAuditoria(req.user, 'categorias', result.rows[0].id, 'crear', null, result.rows[0]);
+
     res.status(201).json({ success: true, data: result.rows[0], message: 'Categoría registrada correctamente.' });
   } catch (err) {
     next(err);
@@ -99,6 +102,11 @@ const updateCategoria = async (req, res, next) => {
       return res.status(409).json({ success: false, message: 'Ya existe otra categoría con ese nombre.' });
     }
 
+    const actual = await pool.query('SELECT * FROM categorias WHERE id = $1', [id]);
+    if (actual.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Categoría no encontrada.' });
+    }
+
     const result = await pool.query(
       `UPDATE categorias SET nombre = $1, descripcion = $2
        WHERE id = $3
@@ -109,6 +117,8 @@ const updateCategoria = async (req, res, next) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Categoría no encontrada.' });
     }
+
+    registrarAuditoria(req.user, 'categorias', id, 'editar', actual.rows[0], result.rows[0]);
 
     res.json({ success: true, data: result.rows[0], message: 'Categoría actualizada correctamente.' });
   } catch (err) {
@@ -137,6 +147,8 @@ const toggleEstadoCategoria = async (req, res, next) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Categoría no encontrada.' });
     }
+
+    registrarAuditoria(req.user, 'categorias', id, 'estado', { activo: !activo }, result.rows[0]);
 
     const estado = activo ? 'activada' : 'desactivada';
     res.json({ success: true, data: result.rows[0], message: `Categoría ${estado} correctamente.` });

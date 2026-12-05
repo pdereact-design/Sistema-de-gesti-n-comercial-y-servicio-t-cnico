@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { parsePrecioConDefault, parseStockMinimo, trimSafe } = require('../utils/validators');
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 // Reglas por tipo:
 //   iphone    → color, almacenamiento y condicion obligatorios
@@ -146,6 +147,8 @@ const createVariante = async (req, res, next) => {
       ]
     );
 
+    registrarAuditoria(req.user, 'variantes_producto', result.rows[0].id, 'crear', null, result.rows[0]);
+
     res.status(201).json({
       success: true,
       data:    result.rows[0],
@@ -202,6 +205,14 @@ const updateVariante = async (req, res, next) => {
       return res.status(409).json({ success: false, message: 'Ya existe otra variante con ese SKU.' });
     }
 
+    const actual = await pool.query(
+      'SELECT * FROM variantes_producto WHERE id = $1 AND producto_id = $2',
+      [id, productoId]
+    );
+    if (actual.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Variante no encontrada.' });
+    }
+
     const result = await pool.query(
       `UPDATE variantes_producto SET
          sku=$1, color=$2, almacenamiento=$3, condicion=$4,
@@ -226,6 +237,8 @@ const updateVariante = async (req, res, next) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Variante no encontrada.' });
     }
+
+    registrarAuditoria(req.user, 'variantes_producto', id, 'editar', actual.rows[0], result.rows[0]);
 
     res.json({ success: true, data: result.rows[0], message: 'Variante actualizada correctamente.' });
   } catch (err) {
@@ -264,6 +277,8 @@ const toggleEstadoVariante = async (req, res, next) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Variante no encontrada.' });
     }
+
+    registrarAuditoria(req.user, 'variantes_producto', id, 'estado', { activo: !activo }, result.rows[0]);
 
     const estado = activo ? 'activada' : 'desactivada';
     res.json({ success: true, data: result.rows[0], message: `Variante ${estado} correctamente.` });

@@ -95,7 +95,7 @@
       } @else {
         <div class="widget__valor">—</div>
         <div class="widget__meta">No tienes una sesión de caja abierta.</div>
-        <a class="widget__action" routerLink="/caja">Ir a Caja</a>
+        <a class="widget__action" routerLink="/admin/caja">Ir a Caja</a>
       }
     </article>
     }
@@ -164,7 +164,7 @@
         </div>
       }
       @if (puedeVerInventario()) {
-        <a class="widget__action" routerLink="/inventario">Ver inventario</a>
+        <a class="widget__action" routerLink="/admin/inventario">Ver inventario</a>
       }
     </article>
   </section>
@@ -176,7 +176,7 @@
       <div class="card-header">
         <h3 class="card-header__titulo">Últimas ventas (7 días)</h3>
         @if (puedeVerVentas()) {
-          <a routerLink="/ventas" class="card-header__link">Ver ventas →</a>
+          <a routerLink="/admin/ventas" class="card-header__link">Ver ventas →</a>
         }
       </div>
 
@@ -209,7 +209,7 @@
       <div class="widget__header">
         <h3 class="widget__titulo">Servicio técnico</h3>
         @if (puedeVerServicio()) {
-          <a routerLink="/servicio" class="card-header__link">Ver órdenes →</a>
+          <a routerLink="/admin/servicio" class="card-header__link">Ver órdenes →</a>
         }
       </div>
 

@@ -17,9 +17,15 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(request).pipe(
     catchError((error: HttpErrorResponse) => {
-      // Token expirado o inválido → cerrar sesión
-      if (error.status === 401) {
-        auth.logout();
+      // Token expirado o inválido → cerrar sesión y avisar en el login.
+      // Se excluye /auth/login: su 401 son credenciales inválidas, no sesión.
+      if (error.status === 401 && !req.url.includes('/auth/login')) {
+        auth.avisarSesion(
+          error.error?.message ?? 'Tu sesión expiró. Inicia sesión nuevamente.',
+        );
+        // Solo redirigir al login si está en la zona administrativa;
+        // en el catálogo público basta con limpiar la sesión.
+        auth.logout(router.url.startsWith('/admin'));
       }
       return throwError(() => error);
     })

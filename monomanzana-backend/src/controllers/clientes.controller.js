@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 // Validar formato de email
 const esEmailValido = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -119,6 +120,8 @@ const createCliente = async (req, res, next) => {
       ]
     );
 
+    registrarAuditoria(req.user, 'clientes', result.rows[0].id, 'crear', null, result.rows[0]);
+
     res.status(201).json({
       success: true,
       data:    result.rows[0],
@@ -148,7 +151,10 @@ const updateCliente = async (req, res, next) => {
     }
 
     // Verificar que el cliente existe
-    const existe = await pool.query('SELECT id FROM clientes WHERE id = $1', [id]);
+    const existe = await pool.query(
+      'SELECT id, nombre, apellido, cedula, email, telefono, direccion, activo FROM clientes WHERE id = $1',
+      [id]
+    );
     if (existe.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Cliente no encontrado.' });
     }
@@ -186,6 +192,8 @@ const updateCliente = async (req, res, next) => {
       ]
     );
 
+    registrarAuditoria(req.user, 'clientes', id, 'editar', existe.rows[0], result.rows[0]);
+
     res.json({
       success: true,
       data:    result.rows[0],
@@ -220,6 +228,8 @@ const toggleEstadoCliente = async (req, res, next) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Cliente no encontrado.' });
     }
+
+    registrarAuditoria(req.user, 'clientes', id, 'estado', { activo: !activo }, result.rows[0]);
 
     const estado = activo ? 'activado' : 'desactivado';
     res.json({

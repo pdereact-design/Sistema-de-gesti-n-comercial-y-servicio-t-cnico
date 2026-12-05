@@ -28,8 +28,11 @@ before(async () => {
   tokenAdmin  = tokenPara(rows.find(u => u.rol === 'admin'));
   tokenVentas = tokenPara(rows.find(u => u.rol === 'ventas'));
 
-  // Sesión de caja necesaria para registrar ventas en efectivo
+  // Sesión de caja necesaria para registrar ventas en efectivo.
+  // La anulación la ejecuta admin, que también necesita su propia sesión
+  // de caja abierta para registrar los egresos del reembolso.
   await request(base, 'POST', '/api/caja/abrir', { monto_apertura: 500 }, tokenVentas);
+  await request(base, 'POST', '/api/caja/abrir', { monto_apertura: 500 }, tokenAdmin);
 });
 
 after(async () => {

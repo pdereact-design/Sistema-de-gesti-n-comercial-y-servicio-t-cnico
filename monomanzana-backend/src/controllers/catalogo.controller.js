@@ -1,6 +1,6 @@
 const pool = require('../config/db');
 
-const TIPOS_PUBLICOS = ['iphone', 'accesorio'];
+const TIPOS_PUBLICOS = ['iphone', 'accesorio', 'repuesto'];
 
 // GET /api/catalogo/publico
 // Devuelve solo información comercial de iPhones y accesorios activos.
@@ -12,7 +12,7 @@ const getCatalogoPublico = async (req, res, next) => {
       'p.activo = TRUE',
       'c.activo = TRUE',
       'v.activo = TRUE',
-      "p.tipo IN ('iphone', 'accesorio')",
+      "p.tipo IN ('iphone', 'accesorio', 'repuesto')",
       "(p.tipo <> 'iphone' OR m.id IS NOT NULL)",
     ];
     const params = [];
@@ -56,9 +56,14 @@ const getCatalogoPublico = async (req, res, next) => {
           p.nombre ILIKE $${indice}
           OR p.descripcion ILIKE $${indice}
           OR p.marca ILIKE $${indice}
+          OR p.codigo ILIKE $${indice}
           OR p.modelos_compatibles ILIKE $${indice}
           OR c.nombre ILIKE $${indice}
           OR m.nombre ILIKE $${indice}
+          OR EXISTS (
+            SELECT 1 FROM variantes_producto vp
+            WHERE vp.producto_id = p.id AND vp.sku ILIKE $${indice}
+          )
         )`);
       }
     }
@@ -66,6 +71,7 @@ const getCatalogoPublico = async (req, res, next) => {
     const result = await pool.query(
       `SELECT
          p.id,
+         p.slug,
          p.nombre,
          p.tipo,
          p.marca,
@@ -127,4 +133,112 @@ const getCatalogoPublico = async (req, res, next) => {
   }
 };
 
-module.exports = { getCatalogoPublico };
+// GET /api/catalogo/servicio/estado
+// Consulta pública del estado de una orden de servicio.
+// Requiere al menos uno de: numero_orden, imei, serie o cliente (nombre completo).
+// Devuelve solo datos no sensibles del seguimiento.
+const getEstadoServicioPublico = async (req, res, next) => {
+  try {
+    const { numero_orden, imei, serie, cliente } = req.query;
+
+    const condiciones = [];
+    const params = [];
+    let filtros = 0;
+
+    if (numero_orden !== undefined) {
+      const valor = String(numero_orden).trim();
+      if (!valor || valor.length > 50) {
+        return res.status(400).json({
+          success: false,
+          message: 'numero_orden debe tener entre 1 y 50 caracteres.',
+        });
+      }
+      filtros += 1;
+      params.push(valor);
+      condiciones.push(`LOWER(o.numero_orden) = LOWER($${params.length})`);
+    }
+
+    if (imei !== undefined) {
+      const valor = String(imei).trim();
+      if (!valor || valor.length > 20) {
+        return res.status(400).json({
+          success: false,
+          message: 'imei debe tener entre 1 y 20 caracteres.',
+        });
+      }
+      filtros += 1;
+      params.push(valor);
+      condiciones.push(`o.imei = $${params.length}`);
+    }
+
+    if (serie !== undefined) {
+      const valor = String(serie).trim();
+      if (!valor || valor.length > 50) {
+        return res.status(400).json({
+          success: false,
+          message: 'serie debe tener entre 1 y 50 caracteres.',
+        });
+      }
+      filtros += 1;
+      params.push(valor);
+      condiciones.push(`o.serie = $${params.length}`);
+    }
+
+    if (cliente !== undefined) {
+      const valor = String(cliente).trim();
+      if (!valor || valor.length > 120) {
+        return res.status(400).json({
+          success: false,
+          message: 'cliente debe tener entre 1 y 120 caracteres.',
+        });
+      }
+      filtros += 1;
+      params.push(valor);
+      // Comparación insensible a mayúsculas y tildes: el cliente puede
+      // escribir "Maria" aunque el nombre registrado sea "María".
+      condiciones.push(
+        `LOWER(translate(TRIM(c.nombre || ' ' || c.apellido),
+           'áéíóúÁÉÍÓÚüÜñÑ', 'aeiouAEIOUuunN'))
+         = LOWER(translate($${params.length}, 'áéíóúÁÉÍÓÚüÜñÑ', 'aeiouAEIOUuunN'))`
+      );
+    }
+
+    if (filtros === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Indica al menos uno de: numero_orden, imei, serie o cliente.',
+      });
+    }
+
+    const result = await pool.query(
+      `SELECT
+         o.numero_orden,
+         o.estado,
+         o.prioridad,
+         o.fecha_estimada,
+         o.problema_reportado,
+         o.created_at,
+         m.nombre AS modelo_iphone,
+         o.capacidad,
+         o.color,
+         o.monto_presupuesto
+       FROM ordenes_servicio o
+       LEFT JOIN clientes c ON c.id = o.cliente_id
+       LEFT JOIN modelos_iphone m ON m.id = o.modelo_iphone_id
+       WHERE ${condiciones.join(' AND ')}
+       ORDER BY o.created_at DESC
+       LIMIT 10`,
+      params
+    );
+
+    res.json({
+      success: true,
+      total: result.rows.length,
+      data: result.rows,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+module.exports = { getCatalogoPublico, getEstadoServicioPublico };

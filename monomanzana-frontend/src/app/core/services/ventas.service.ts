@@ -10,6 +10,9 @@ export interface FiltrosVentas {
   cliente_id?: number;
   fecha_desde?: string;
   fecha_hasta?: string;
+  producto_id?: number;
+  usuario_id?: number;
+  metodo_pago?: string;
   limite?: number;
 }
 
@@ -24,6 +27,9 @@ export class VentasService {
     if (filtros.cliente_id !== undefined) params = params.set('cliente_id', String(filtros.cliente_id));
     if (filtros.fecha_desde) params = params.set('fecha_desde', filtros.fecha_desde);
     if (filtros.fecha_hasta) params = params.set('fecha_hasta', filtros.fecha_hasta);
+    if (filtros.producto_id !== undefined) params = params.set('producto_id', String(filtros.producto_id));
+    if (filtros.usuario_id !== undefined) params = params.set('usuario_id', String(filtros.usuario_id));
+    if (filtros.metodo_pago) params = params.set('metodo_pago', filtros.metodo_pago);
     if (filtros.limite) params = params.set('limite', String(filtros.limite));
     return this.http.get<ApiResponse<Venta[]> & { total?: number }>(this.url, { params });
   }

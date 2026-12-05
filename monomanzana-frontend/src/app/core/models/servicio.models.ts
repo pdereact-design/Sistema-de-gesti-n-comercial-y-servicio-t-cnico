@@ -2,8 +2,11 @@
 export type EstadoServicio =
   | 'recibido'
   | 'diagnostico'
+  | 'presupuesto'
+  | 'aprobado'
   | 'en_reparacion'
   | 'esperando_repuesto'
+  | 'revision_final'
   | 'listo'
   | 'entregado'
   | 'cancelado';
@@ -31,6 +34,7 @@ export interface OrdenServicio {
   modelo_iphone_id?: number | null;
   modelo?: string | null;
   imei?: string | null;
+  serie?: string | null;
   capacidad?: string | null;
   color?: string | null;
   condicion_entrada?: string | null;
@@ -39,6 +43,7 @@ export interface OrdenServicio {
   trabajo_realizado?: string | null;
   costo_repuestos: number | string;
   costo_mano_obra: number | string;
+  monto_presupuesto?: number | string | null;
   total: number | string;
   estado: EstadoServicio;
   prioridad: PrioridadServicio;
@@ -73,6 +78,7 @@ export interface CrearOrdenServicioPayload {
   cliente_id?: number | null;
   modelo_iphone_id?: number | null;
   imei?: string;
+  serie?: string;
   capacidad?: string;
   color?: string;
   condicion_entrada?: string;
@@ -87,6 +93,7 @@ export interface DiagnosticoServicioPayload {
   diagnostico?: string;
   trabajo_realizado?: string;
   costo_mano_obra?: number;
+  presupuesto?: number;
   observaciones?: string;
 }
 
@@ -107,6 +114,8 @@ export interface FiltrosServicio {
   prioridad?: PrioridadServicio | '';
   tecnico_id?: number;
   cliente_id?: number;
+  fecha_desde?: string;
+  fecha_hasta?: string;
   limite?: number;
 }
 

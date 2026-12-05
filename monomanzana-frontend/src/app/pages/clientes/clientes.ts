@@ -6,7 +6,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ClientesService } from '../../core/services/clientes.service';
 import { AuthService } from '../../core/services/auth.service';
 import { VentasService } from '../../core/services/ventas.service';
+import { ServicioService } from '../../core/services/servicio.service';
 import type { Venta, VentaDetalle } from '../../core/models/venta.models';
+import type { OrdenServicio } from '../../core/models/servicio.models';
 import type { Cliente, ClientePayload } from '../../core/models/cliente.models';
 
 type EstadoFiltro = '' | 'true' | 'false';
@@ -22,6 +24,7 @@ export class Clientes implements OnInit {
   private readonly servicio = inject(ClientesService);
   private readonly auth = inject(AuthService);
   private readonly ventasService = inject(VentasService);
+  private readonly servicioTecnico = inject(ServicioService);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly clientes = signal<Cliente[]>([]);
@@ -35,6 +38,7 @@ export class Clientes implements OnInit {
   protected readonly filtroEstado = signal<EstadoFiltro>('');
   protected readonly clienteHistorial = signal<Cliente | null>(null);
   protected readonly ventasCliente = signal<Venta[]>([]);
+  protected readonly ordenesCliente = signal<OrdenServicio[]>([]);
   protected readonly cargandoHistorial = signal(false);
   protected readonly errorHistorial = signal('');
   protected readonly detalleVenta = signal<VentaDetalle | null>(null);
@@ -189,6 +193,7 @@ export class Clientes implements OnInit {
   protected verHistorial(cliente: Cliente): void {
     this.clienteHistorial.set(cliente);
     this.ventasCliente.set([]);
+    this.ordenesCliente.set([]);
     this.detalleVenta.set(null);
     this.errorHistorial.set('');
     this.cargandoHistorial.set(true);
@@ -205,11 +210,19 @@ export class Clientes implements OnInit {
           this.cargandoHistorial.set(false);
         },
       });
+
+    this.servicioTecnico.listar({ cliente_id: cliente.id, limite: 200 })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: respuesta => this.ordenesCliente.set(respuesta.data ?? []),
+        error: () => this.ordenesCliente.set([])
+      });
   }
 
   protected cerrarHistorial(): void {
     this.clienteHistorial.set(null);
     this.ventasCliente.set([]);
+    this.ordenesCliente.set([]);
     this.detalleVenta.set(null);
     this.errorHistorial.set('');
   }
@@ -239,6 +252,22 @@ export class Clientes implements OnInit {
 
   protected formatoPrecio(valor: number | string | null | undefined): string {
     return Number(valor ?? 0).toFixed(2);
+  }
+
+  protected etiquetaEstadoServicio(estado: string): string {
+    const etiquetas: Record<string, string> = {
+      recibido: 'Recibido',
+      diagnostico: 'Diagnóstico',
+      presupuesto: 'Presupuesto',
+      aprobado: 'Aprobado',
+      en_reparacion: 'En reparación',
+      esperando_repuesto: 'Esperando repuesto',
+      revision_final: 'Revisión final',
+      listo: 'Listo',
+      entregado: 'Entregado',
+      cancelado: 'Cancelado',
+    };
+    return etiquetas[estado] ?? estado;
   }
 
   protected formatoFechaHistorial(fecha: string): string {

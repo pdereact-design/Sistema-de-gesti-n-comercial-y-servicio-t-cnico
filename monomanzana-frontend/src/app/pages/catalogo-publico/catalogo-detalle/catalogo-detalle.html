@@ -1,15 +1,15 @@
 <app-catalogo-marco>
   <main class="mm-main mm-detail-page">
     <div class="mm-wrap">
-      <nav class="mm-breadcrumb" aria-label="Ruta de navegación"><a routerLink="/catalogo">Inicio</a><span>›</span><a routerLink="/catalogo/productos">Catálogo</a><span>›</span><strong>{{ producto()?.nombre || 'Producto' }}</strong></nav>
+      <nav class="mm-breadcrumb" aria-label="Ruta de navegación"><a routerLink="/">Inicio</a><span>›</span><a routerLink="/catalogo">Catálogo</a><span>›</span><strong>{{ producto()?.nombre || 'Producto' }}</strong></nav>
       @if (cargando()) {<div class="mm-state">Cargando información del producto…</div>}
-      @else if (error()) {<div class="mm-state mm-state--error"><p>{{ error() }}</p><a class="mm-btn mm-btn--gradient" routerLink="/catalogo/productos">Volver al catálogo</a></div>}
+      @else if (error()) {<div class="mm-state mm-state--error"><p>{{ error() }}</p><a class="mm-btn mm-btn--gradient" routerLink="/catalogo">Volver al catálogo</a></div>}
       @else if (producto(); as item) {
         <section class="mm-detail">
           <div class="mm-detail__gallery">
             <div class="mm-detail__media">
               <app-catalogo-imagen [src]="imagenActual()" [tipo]="item.tipo" [nombre]="item.nombre" [grande]="true" [vistaSecundaria]="indiceImagen() > 0" />
-              <span class="mm-detail__tag">{{ item.tipo === 'iphone' ? 'IPHONE' : 'ACCESORIO' }}</span>
+              <span class="mm-detail__tag">{{ item.tipo === 'iphone' ? 'IPHONE' : item.tipo === 'accesorio' ? 'ACCESORIO' : 'REPUESTO' }}</span>
               @if (imagenes().length > 1) {
                 <button class="mm-detail__arrow mm-detail__arrow--prev" type="button" aria-label="Ver imagen anterior" (click)="cambiarImagen(-1)">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
@@ -25,7 +25,7 @@
             }
           </div>
           <div class="mm-detail__information">
-            <span class="mm-kicker">MONOMANZANA · {{ item.categoria || (item.tipo === 'iphone' ? 'IPHONE' : 'ACCESORIO') }}</span>
+            <span class="mm-kicker">MONOMANZANA · {{ item.categoria || (item.tipo === 'iphone' ? 'IPHONE' : item.tipo === 'accesorio' ? 'ACCESORIO' : 'REPUESTO') }}</span>
             <h1>{{ item.nombre }}</h1>
             @if (item.descripcion) {<p class="mm-detail__description">{{ item.descripcion }}</p>}
             @if (item.variantes.length > 1) {
@@ -61,7 +61,7 @@
           </dl>
           <small>Las especificaciones de pantalla, cámara y procesador no están registradas en la API pública actual.</small>
         </section>
-        <a class="mm-btn mm-btn--dark mm-detail__return" routerLink="/catalogo/productos">← Volver a todos los productos</a>
+        <a class="mm-btn mm-btn--dark mm-detail__return" routerLink="/catalogo">← Volver a todos los productos</a>
       }
     </div>
   </main>

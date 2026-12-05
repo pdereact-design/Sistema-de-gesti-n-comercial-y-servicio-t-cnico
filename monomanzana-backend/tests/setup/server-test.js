@@ -22,7 +22,7 @@ function request(baseUrl, method, ruta, body, token) {
     const options = {
       hostname: url.hostname,
       port:     url.port,
-      path:     url.pathname,
+      path:     url.pathname + url.search,
       method,
       headers: {
         'Content-Type':   'application/json',

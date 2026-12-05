@@ -15,7 +15,7 @@
           class="sidebar__item"
           [routerLink]="item.route"
           routerLinkActive="sidebar__item--active"
-          [routerLinkActiveOptions]="{ exact: item.route === '/' }"
+          [routerLinkActiveOptions]="{ exact: item.route === '/admin' }"
         >
           <svg class="sidebar__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <path [attr.d]="iconPath(item.lucide)" />

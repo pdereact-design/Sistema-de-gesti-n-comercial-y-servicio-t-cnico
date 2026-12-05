@@ -340,3 +340,40 @@
   .usr-modal__actions { flex-direction: column-reverse; }
   .usr-modal__actions button { width: 100%; }
 }
+
+.usr-pass {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.usr-pass input {
+  padding-right: 42px;
+}
+
+.usr-pass__toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #7a8699;
+  cursor: pointer;
+}
+
+.usr-pass__toggle:hover {
+  background: #eef1f6;
+  color: #34435d;
+}
+
+.usr-pass__toggle svg {
+  width: 17px;
+  height: 17px;
+}

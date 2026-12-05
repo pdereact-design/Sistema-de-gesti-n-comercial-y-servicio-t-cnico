@@ -7,6 +7,7 @@ const {
   registrarMovimientosCajaVenta,
   revertirMovimientosCajaVenta,
 } = require('../services/ventas.service');
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia', 'mixto'];
 
@@ -303,6 +304,13 @@ const crearVenta = async (req, res, next) => {
 
     await client.query('COMMIT');
 
+    registrarAuditoria(req.user, 'ventas', ventaResult.rows[0].id, 'crear', null, {
+      numero_factura: ventaResult.rows[0].numero_factura,
+      cliente_id: cliente_id || null,
+      total: ventaResult.rows[0].total,
+      metodo_pago,
+    });
+
     res.status(201).json({
       success: true,
       message: 'Venta registrada correctamente.',
@@ -319,7 +327,7 @@ const crearVenta = async (req, res, next) => {
 // GET /api/ventas
 const getVentas = async (req, res, next) => {
   try {
-    const { estado, cliente_id, fecha_desde, fecha_hasta, limite } = req.query;
+    const { estado, cliente_id, fecha_desde, fecha_hasta, producto_id, usuario_id, metodo_pago, limite } = req.query;
     const params = [];
     const condiciones = [];
     let idx = 1;
@@ -328,6 +336,13 @@ const getVentas = async (req, res, next) => {
       params.push(req.user.id);
       condiciones.push(`v.usuario_id = $${idx}`);
       idx++;
+    } else if (req.user.rol === 'admin' && usuario_id) {
+      const uid = parseInt(usuario_id, 10);
+      if (Number.isInteger(uid) && uid > 0) {
+        params.push(uid);
+        condiciones.push(`v.usuario_id = $${idx}`);
+        idx++;
+      }
     }
 
     if (estado && ['completada', 'anulada', 'pendiente'].includes(estado)) {
@@ -337,25 +352,55 @@ const getVentas = async (req, res, next) => {
     }
 
     if (cliente_id) {
-      params.push(parseInt(cliente_id, 10));
+      const cid = parseInt(cliente_id, 10);
+      if (!Number.isInteger(cid) || cid <= 0) {
+        return res.status(400).json({ success: false, message: 'cliente_id debe ser un entero positivo.' });
+      }
+      params.push(cid);
       condiciones.push(`v.cliente_id = $${idx}`);
       idx++;
     }
 
     if (fecha_desde) {
-      params.push(fecha_desde);
+      const f = new Date(fecha_desde);
+      if (Number.isNaN(f.getTime())) {
+        return res.status(400).json({ success: false, message: 'fecha_desde debe ser una fecha válida.' });
+      }
+      params.push(f);
       condiciones.push(`v.created_at >= $${idx}`);
       idx++;
     }
 
     if (fecha_hasta) {
-      params.push(fecha_hasta);
-      condiciones.push(`v.created_at <= $${idx}`);
+      const f = new Date(fecha_hasta);
+      if (Number.isNaN(f.getTime())) {
+        return res.status(400).json({ success: false, message: 'fecha_hasta debe ser una fecha válida.' });
+      }
+      params.push(f);
+      // fecha_hasta es inclusiva: se toma como fin del día indicado
+      condiciones.push(`v.created_at < ($${idx}::date + INTERVAL '1 day')`);
       idx++;
     }
 
+    if (metodo_pago && METODOS_PAGO.includes(metodo_pago)) {
+      params.push(metodo_pago);
+      condiciones.push(`v.metodo_pago = $${idx}`);
+      idx++;
+    }
+
+    if (producto_id) {
+      const pid = parseInt(producto_id, 10);
+      if (Number.isInteger(pid) && pid > 0) {
+        params.push(pid);
+        condiciones.push(
+          `EXISTS (SELECT 1 FROM detalle_ventas dv WHERE dv.venta_id = v.id AND dv.producto_id = $${idx})`
+        );
+        idx++;
+      }
+    }
+
     const where = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
-    const limit = Math.min(parseInt(limite, 10) || 50, 200);
+    const limit = Math.min(Math.max(parseInt(limite, 10) || 50, 1), 200);
 
     const result = await pool.query(
       `SELECT v.id, v.numero_factura, v.subtotal, v.descuento, v.total,
@@ -510,6 +555,10 @@ const anularVenta = async (req, res, next) => {
     }
 
     await client.query('COMMIT');
+
+    registrarAuditoria(req.user, 'ventas', id, 'estado', { estado: 'completada' }, {
+      estado: 'anulada', motivo: motivo.trim(),
+    });
 
     res.json({ success: true, message: 'Venta anulada correctamente.' });
   } catch (err) {

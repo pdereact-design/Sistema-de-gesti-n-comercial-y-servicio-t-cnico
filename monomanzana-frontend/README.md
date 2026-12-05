@@ -1,93 +1,104 @@
-# MonomanzanaFrontend
+# MonoManzana — frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.30.
+Aplicación web de MonoManzana, desarrollada con Angular CLI 21.2.30.
 
-## Development server
+## Requisitos
 
-To start a local development server, run:
+- Node.js y npm instalados.
+- Backend disponible en `http://localhost:3000` durante el desarrollo local.
 
-```bash
-ng serve
-```
+## Instalación y ejecución
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
-
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+Desde la carpeta `monomanzana-frontend`, instala las dependencias:
 
 ```bash
-ng generate component component-name
+npm install
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Inicia el servidor de desarrollo:
+
+```bash
+npm start
+```
+
+Abre `http://localhost:4200/` en el navegador. La aplicación se recarga automáticamente al modificar el código. El comando `npm start` también actualiza el índice de imágenes del catálogo.
+
+En desarrollo, el frontend se conecta a `http://localhost:3000/api`. La configuración de producción usa `/api`.
+
+## Compilación
+
+```bash
+npm run build
+```
+
+Los archivos compilados se guardan en `dist/`. Antes de compilar se actualiza el índice de imágenes del catálogo.
+
+## Pruebas
+
+Ejecuta las pruebas unitarias con Vitest:
+
+```bash
+npm test -- --watch=false
+```
+
+El proyecto no incluye un ejecutor de pruebas de extremo a extremo (E2E) configurado.
+
+## Generación del índice de imágenes
+
+Las imágenes se buscan en `public/catalogo/`. Para regenerar el índice manualmente:
+
+```bash
+npm run imagenes
+```
+
+Las imágenes numeradas por producto se guardan en `public/catalogo/productos/<id>/`. El catálogo también tiene ilustraciones de repuestos asociadas por slug en `public/catalogo/repuestos/`.
+
+## Crear componentes
+
+Para generar un componente:
+
+```bash
+ng generate component nombre-del-componente
+```
+
+Consulta todos los esquemas disponibles con:
 
 ```bash
 ng generate --help
 ```
 
-## Building
+## Rutas de la aplicación
 
-To build the project run:
+- `/`: portada pública del catálogo; no requiere iniciar sesión.
+- `/catalogo`: catálogo con búsqueda y filtros por tipo, como `?tipo=iphone` o `?tipo=repuesto`.
+- `/catalogo/producto/:slug`: ficha del producto y sus variantes. También acepta el ID numérico por compatibilidad.
+- `/catalogo/servicio-tecnico`: información y consulta pública del servicio técnico.
+- `/login`: acceso del personal.
+- `/admin`: panel administrativo, protegido por autenticación y permisos de rol.
+  - `/admin/productos`, `/admin/categorias`, `/admin/modelos` y `/admin/variantes`: roles `admin` y `almacen`.
+  - `/admin/inventario`: roles `admin`, `almacen` y `tecnico`.
+  - `/admin/ventas` y `/admin/caja`: roles `admin` y `ventas`.
+  - `/admin/clientes` y `/admin/servicio`: roles `admin`, `ventas` y `tecnico`.
+  - `/admin/reportes` y `/admin/usuarios`: solo el rol `admin`.
 
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
-
+Las antiguas rutas administrativas sin el prefijo `/admin` —por ejemplo, `/productos` o `/ventas`— redirigen a su ruta actual.
 
 ## Catálogo público
 
-El catálogo está disponible en `/catalogo` y consulta `GET /api/catalogo/publico`.
-No requiere iniciar sesión. Las rutas administrativas mantienen su protección actual.
+La portada y el catálogo consultan `GET /api/catalogo/publico`; no requieren iniciar sesión. Las rutas administrativas sí están protegidas.
 
-Para habilitar los enlaces directos de WhatsApp, configura `whatsappNumber` en
-`src/environments/environment.ts` y `src/environments/environment.production.ts`,
-usando el número del negocio con código de país y solo dígitos. Mientras el número
-esté vacío, la interfaz indicará que WhatsApp está pendiente de configuración.
+Los enlaces a WhatsApp usan el número configurado en `src/environments/environment.ts` y `src/environments/environment.production.ts`. Se genera un mensaje prellenado para el producto, la variante o el servicio técnico. El botón para comprar por WhatsApp solo está disponible cuando la variante tiene stock y el número configurado es válido. La compra se coordina con el negocio y luego el personal registra la venta desde el panel; el enlace no registra ventas ni modifica inventario.
 
-## Catálogo público: catálogo completo y fichas de producto
+Las fichas muestran los datos entregados por la API, como marca, modelo, descripción, compatibilidad, color, almacenamiento, condición, precio y disponibilidad. Las imágenes se cargan desde los recursos locales del catálogo.
 
-La portada sigue disponible en `/catalogo` y muestra una vista previa de los productos.
+## Panel administrativo
 
-- `/catalogo/productos`: catálogo completo, búsqueda y filtros por tipo.
-- `/catalogo/productos?tipo=iphone`: catálogo filtrado por iPhone.
-- `/catalogo/productos?tipo=accesorio`: catálogo filtrado por accesorios.
-- `/catalogo/producto/:id`: ficha individual y variantes.
+- La campana de la barra superior muestra alertas de stock mínimo desde `GET /api/inventario/alertas` y enlaza con inventario.
+- Si la sesión expira o el usuario pierde acceso, el inicio de sesión muestra un aviso. Los errores de credenciales se presentan por separado.
+- En `/admin/usuarios`, el administrador puede mostrar u ocultar la contraseña inicial mientras la escribe. Cada usuario puede cambiar su contraseña desde la barra superior.
+- En `/admin/servicio`, los filtros de estado, prioridad, técnico y fecha se aplican en el backend. La búsqueda por número de orden, cliente o IMEI se realiza sobre los resultados cargados.
 
-Las fichas muestran únicamente los datos proporcionados por `GET /api/catalogo/publico`:
-marca, modelo, descripción, compatibilidad, color, almacenamiento, condición, precio
-publicado y disponibilidad. El backend actual no entrega fotografías ni atributos técnicos
-adicionales, por lo que no se inventan especificaciones.
+## Recursos
 
-El botón **Comprar por WhatsApp** solo se habilita si la variante está disponible y
-`whatsappNumber` contiene un número internacional válido en los archivos
-`src/environments/environment.ts` y `src/environments/environment.production.ts`.
-No registra una venta ni descuenta stock: la compra se coordina con el negocio y luego
-el personal la registra desde el módulo administrativo.
-
-**Importante:** no se modificaron el backend, la base de datos, las migraciones ni
-los módulos administrativos.
+- [Documentación de Angular CLI](https://angular.dev/tools/cli)
+- [Documentación de Vitest](https://vitest.dev/)

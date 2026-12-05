@@ -10,7 +10,6 @@ import {
   descripcionCatalogo,
   enlaceCompraWhatsApp,
   precioCatalogo,
-  telefonoWhatsAppValido,
   variantePredeterminada,
 } from '../../../core/utils/catalogo-publico.utils';
 import { environment } from '../../../../environments/environment';
@@ -36,7 +35,7 @@ export class CatalogoDetalle {
   protected readonly producto = signal<ProductoCatalogo | null>(null);
   protected readonly varianteId = signal<number | null>(null);
   protected readonly indiceImagen = signal(0);
-  protected readonly whatsappConfigurado = Boolean(telefonoWhatsAppValido(this.whatsapp));
+
 
   protected readonly variante = computed<VarianteCatalogo | null>(() => {
     const producto = this.producto();
@@ -48,7 +47,7 @@ export class CatalogoDetalle {
 
   protected readonly imagenes = computed(() => {
     const producto = this.producto();
-    return producto ? imagenesProductoCatalogo(producto.id, this.variante()?.id) : [];
+    return producto ? imagenesProductoCatalogo(producto, this.variante()?.id) : [];
   });
 
   protected readonly imagenActual = computed(() => {
@@ -77,16 +76,19 @@ export class CatalogoDetalle {
   constructor() {
     this.route.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((params) => this.cargar(Number(params.get('id'))));
+      .subscribe((params) => this.cargar(params.get('slug') ?? ''));
   }
 
-  private cargar(id: number): void {
+  private cargar(identificador: string): void {
     this.cargando.set(true);
     this.error.set('');
     this.producto.set(null);
     this.varianteId.set(null);
     this.indiceImagen.set(0);
-    if (!Number.isSafeInteger(id) || id <= 0) {
+
+    const idNumerico = Number(identificador);
+    const esIdValido = Number.isSafeInteger(idNumerico) && idNumerico > 0;
+    if (!identificador.trim() || identificador.length > 180 || (!esIdValido && !/^[a-z0-9-]+$/.test(identificador))) {
       this.error.set('El producto solicitado no es válido.');
       this.cargando.set(false);
       return;
@@ -99,7 +101,9 @@ export class CatalogoDetalle {
           if (!respuesta.success || !Array.isArray(respuesta.data)) {
             this.error.set('No se pudo consultar la información del producto.');
           } else {
-            const producto = respuesta.data.find((actual) => actual.id === id);
+            // Primero por slug (URL amigable); se acepta el id numérico por compatibilidad.
+            const producto = respuesta.data.find((actual) => actual.slug === identificador)
+              ?? (esIdValido ? respuesta.data.find((actual) => actual.id === idNumerico) : undefined);
             if (!producto) {
               this.error.set('Este producto no está disponible en el catálogo público.');
             } else {
@@ -109,7 +113,7 @@ export class CatalogoDetalle {
           this.cargando.set(false);
         },
         error: () => {
-          this.error.set('No fue posible consultar el producto. Comprueba que el backend esté encendido.');
+          this.error.set('No pudimos consultar el producto. Verifica que el servidor esté funcionando e inténtalo nuevamente.');
           this.cargando.set(false);
         },
       });

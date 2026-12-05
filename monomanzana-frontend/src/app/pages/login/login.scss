@@ -304,3 +304,24 @@
     transition: none;
   }
 }
+
+.login-box__aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-bottom: 18px;
+  padding: 12px 14px;
+  color: #175cd3;
+  background: #eef4ff;
+  border: 1px solid #c9d9f8;
+  border-radius: 13px;
+  font-size: .82rem;
+  line-height: 1.45;
+}
+
+.login-box__aviso svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  margin-top: 1px;
+}

@@ -221,6 +221,33 @@
         </div>
       }
 
+      @if (!cargandoHistorial()) {
+      <div class="cli-history-heading">
+        <h3>Órdenes de servicio técnico</h3>
+        <span>{{ ordenesCliente().length }} orden(es)</span>
+      </div>
+      <div class="cli-history-list">
+        @for (orden of ordenesCliente(); track orden.id) {
+          <article class="cli-history-item">
+            <div class="cli-history-item__main">
+              <div>
+                <strong>{{ orden.numero_orden }}</strong>
+                <small>{{ formatoFechaHistorial(orden.created_at) }}@if (orden.modelo) { · {{ orden.modelo }} }@if (orden.imei) { · IMEI {{ orden.imei }} }</small>
+              </div>
+              <div class="cli-history-item__amount">
+                <strong>S/ {{ formatoPrecio(orden.total) }}</strong>
+                <span class="cli-status" [class.cli-status--off]="orden.estado === 'cancelado'">
+                  {{ etiquetaEstadoServicio(orden.estado) }}
+                </span>
+              </div>
+            </div>
+          </article>
+        } @empty {
+          <div class="cli-empty">Este cliente todavía no tiene órdenes de servicio.</div>
+        }
+      </div>
+      }
+
       @if (errorHistorial() && detalleVenta()) {
         <div class="cli-alert cli-alert--error">{{ errorHistorial() }}</div>
       }

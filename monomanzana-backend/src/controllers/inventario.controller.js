@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { trimSafe } = require('../utils/validators');
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 // Consultar variante con datos del producto
 const consultarVariante = async (client, varianteId) => {
@@ -125,7 +126,11 @@ const getMovimientos = async (req, res, next) => {
     let idx = 1;
 
     if (variante_id) {
-      params.push(parseInt(variante_id, 10));
+      const vid = parseInt(variante_id, 10);
+      if (!Number.isInteger(vid) || vid <= 0) {
+        return res.status(400).json({ success: false, message: 'variante_id debe ser un entero positivo.' });
+      }
+      params.push(vid);
       condiciones.push(`m.variante_id = $${idx}`);
       idx++;
     }
@@ -137,7 +142,7 @@ const getMovimientos = async (req, res, next) => {
     }
 
     const where = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
-    const limit = Math.min(parseInt(limite, 10) || 100, 500);
+    const limit = Math.min(Math.max(parseInt(limite, 10) || 100, 1), 500);
 
     const result = await pool.query(
       `SELECT m.id, m.variante_id, v.sku, m.producto_id, p.nombre AS producto,
@@ -168,7 +173,11 @@ const getUnidades = async (req, res, next) => {
     let idx = 1;
 
     if (variante_id) {
-      params.push(parseInt(variante_id, 10));
+      const vid = parseInt(variante_id, 10);
+      if (!Number.isInteger(vid) || vid <= 0) {
+        return res.status(400).json({ success: false, message: 'variante_id debe ser un entero positivo.' });
+      }
+      params.push(vid);
       condiciones.push(`uf.variante_id = $${idx}`);
       idx++;
     }
@@ -269,6 +278,10 @@ const entrada = async (req, res, next) => {
     if (!variante_id) {
       return res.status(400).json({ success: false, message: 'variante_id es obligatorio.' });
     }
+    const vid = Number(variante_id);
+    if (!Number.isInteger(vid) || vid <= 0) {
+      return res.status(400).json({ success: false, message: 'variante_id debe ser un entero positivo.' });
+    }
 
     const variante = await consultarVariante(client, variante_id);
     if (!variante) {
@@ -293,9 +306,37 @@ const entrada = async (req, res, next) => {
         });
       }
 
+      if (!['imei', 'serie'].includes(tipo_identificador)) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          message: 'tipo_identificador debe ser imei o serie.',
+        });
+      }
+
+      const identificadorLimpio = String(identificador).trim();
+      if (identificadorLimpio.length === 0 || identificadorLimpio.length > 30) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          message: 'identificador debe tener entre 1 y 30 caracteres.',
+        });
+      }
+
+      if (precio_compra !== undefined && precio_compra !== null) {
+        const pc = Number(precio_compra);
+        if (!Number.isFinite(pc) || pc < 0) {
+          await client.query('ROLLBACK');
+          return res.status(400).json({
+            success: false,
+            message: 'precio_compra debe ser un número mayor o igual a cero.',
+          });
+        }
+      }
+
       const existe = await client.query(
         'SELECT id FROM unidades_fisicas WHERE identificador = $1',
-        [identificador.trim()]
+        [identificadorLimpio]
       );
       if (existe.rows.length > 0) {
         await client.query('ROLLBACK');
@@ -310,7 +351,8 @@ const entrada = async (req, res, next) => {
            (variante_id, tipo_identificador, identificador, estado, precio_compra)
          VALUES ($1, $2, $3, 'disponible', $4)
          RETURNING id`,
-        [variante_id, tipo_identificador, identificador.trim(), precio_compra || null]
+        [variante_id, tipo_identificador, identificadorLimpio,
+         precio_compra !== undefined && precio_compra !== null ? Number(precio_compra) : null]
       );
 
       await client.query(
@@ -321,10 +363,13 @@ const entrada = async (req, res, next) => {
       );
 
       await client.query('COMMIT');
+      registrarAuditoria(req.user, 'unidades_fisicas', unidad.rows[0].id, 'crear', null, {
+        variante_id, tipo_identificador, identificador: identificadorLimpio,
+      });
       res.status(201).json({
         success: true,
         message: 'Unidad registrada correctamente.',
-        data: { unidad_id: unidad.rows[0].id, identificador: identificador.trim() },
+        data: { unidad_id: unidad.rows[0].id, identificador: identificadorLimpio },
       });
 
     } else {
@@ -353,6 +398,9 @@ const entrada = async (req, res, next) => {
       );
 
       await client.query('COMMIT');
+      registrarAuditoria(req.user, 'movimientos_inventario', null, 'crear', null, {
+        variante_id, tipo: 'entrada', cantidad: cant, motivo: motivo || 'Entrada de stock',
+      });
       res.status(201).json({
         success: true,
         message: 'Entrada registrada correctamente.',
@@ -378,6 +426,10 @@ const salida = async (req, res, next) => {
 
     if (!variante_id) {
       return res.status(400).json({ success: false, message: 'variante_id es obligatorio.' });
+    }
+    const vid = Number(variante_id);
+    if (!Number.isInteger(vid) || vid <= 0) {
+      return res.status(400).json({ success: false, message: 'variante_id debe ser un entero positivo.' });
     }
 
     const variante = await consultarVariante(client, variante_id);
@@ -427,6 +479,9 @@ const salida = async (req, res, next) => {
       );
 
       await client.query('COMMIT');
+      registrarAuditoria(req.user, 'unidades_fisicas', unidad.rows[0].id, 'estado', null, {
+        variante_id, tipo: 'salida', identificador: identificador.trim(),
+      });
       res.json({
         success: true,
         message: 'Salida registrada correctamente.',
@@ -463,6 +518,9 @@ const salida = async (req, res, next) => {
       );
 
       await client.query('COMMIT');
+      registrarAuditoria(req.user, 'movimientos_inventario', null, 'crear', null, {
+        variante_id, tipo: 'salida', cantidad: cant, motivo: motivo || 'Salida de stock',
+      });
       res.json({
         success: true,
         message: 'Salida registrada correctamente.',
@@ -494,6 +552,10 @@ const ajuste = async (req, res, next) => {
         success: false,
         message: 'cantidad_real debe ser un número entero mayor o igual a cero.',
       });
+    }
+    const vid = Number(variante_id);
+    if (!Number.isInteger(vid) || vid <= 0) {
+      return res.status(400).json({ success: false, message: 'variante_id debe ser un entero positivo.' });
     }
 
     const variante = await consultarVariante(client, variante_id);
@@ -575,6 +637,9 @@ const ajuste = async (req, res, next) => {
     );
 
     await client.query('COMMIT');
+    registrarAuditoria(req.user, 'inventario', variante_id, 'editar', { cantidad: stock_anterior }, {
+      cantidad: cantidadReal, diferencia: diferencia_final, motivo: motivo || 'Ajuste de inventario',
+    });
     res.json({
       success: true,
       message: 'Ajuste registrado correctamente.',
@@ -669,6 +734,10 @@ const cambiarEstadoUnidad = async (req, res, next) => {
 
     await client.query('COMMIT');
 
+    registrarAuditoria(req.user, 'unidades_fisicas', unidadId, 'estado', { estado: estadoActual }, {
+      estado, motivo: motivo || null,
+    });
+
     res.json({
       success: true,
       message: `Estado actualizado a ${estado}.`,
@@ -676,6 +745,11 @@ const cambiarEstadoUnidad = async (req, res, next) => {
     });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {}
+    // El trigger de transiciones de estado rechaza cambios inválidos;
+    // se responde 400 en lugar de un 500 genérico.
+    if (err.code === 'P0001' && /Transicion no permitida|estado terminal/i.test(err.message)) {
+      return res.status(400).json({ success: false, message: err.message });
+    }
     next(err);
   } finally {
     client.release();
@@ -765,6 +839,10 @@ const actualizarImeiUnidad = async (req, res, next) => {
 
     await client.query('COMMIT');
     transaccionIniciada = false;
+
+    registrarAuditoria(req.user, 'unidades_fisicas', unidadId, 'editar', null, {
+      identificador,
+    });
 
     return res.json({
       success: true,

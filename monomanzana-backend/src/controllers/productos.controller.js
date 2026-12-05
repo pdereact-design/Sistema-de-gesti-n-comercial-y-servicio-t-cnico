@@ -1,5 +1,6 @@
 const pool = require('../config/db');
-const { parsePrecioConDefault, parseStockMinimo, trimSafe } = require('../utils/validators');
+const { parsePrecioConDefault, parseStockMinimo, trimSafe, generarSlug } = require('../utils/validators');
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 // Tipos válidos de producto y sus reglas de validación
 const TIPOS_VALIDOS = ['iphone', 'repuesto', 'accesorio'];
@@ -31,7 +32,45 @@ const validarCampos = (body) => {
     errores.push('El modelo de iPhone es obligatorio para productos de tipo iphone.');
   }
 
+  // IDs foráneos deben ser enteros positivos para evitar errores de la DB
+  if (categoria_id && (!Number.isInteger(Number(categoria_id)) || Number(categoria_id) <= 0)) {
+    errores.push('categoria_id debe ser un entero positivo.');
+  }
+  if (modelo_iphone_id && (!Number.isInteger(Number(modelo_iphone_id)) || Number(modelo_iphone_id) <= 0)) {
+    errores.push('modelo_iphone_id debe ser un entero positivo.');
+  }
+
   return errores;
+};
+
+// Verifica que la categoría y el modelo referenciados existan.
+// Retorna un mensaje de error o null si todo está bien.
+const validarReferencias = async (categoria_id, modelo_iphone_id, tipo) => {
+  const cat = await pool.query('SELECT id FROM categorias WHERE id = $1', [Number(categoria_id)]);
+  if (cat.rows.length === 0) return 'La categoría no existe.';
+  if (tipo === 'iphone' && modelo_iphone_id) {
+    const mod = await pool.query('SELECT id FROM modelos_iphone WHERE id = $1', [Number(modelo_iphone_id)]);
+    if (mod.rows.length === 0) return 'El modelo de iPhone no existe.';
+  }
+  return null;
+};
+
+// Genera un slug único para el catálogo público. Si la base ya existe,
+// agrega un sufijo numérico hasta encontrar uno libre.
+const slugUnicoProducto = async (nombre, excluirId = null) => {
+  const base = generarSlug(nombre) || 'producto';
+  let slug = base;
+  let intento = 2;
+
+  for (;;) {
+    const params = excluirId ? [slug, excluirId] : [slug];
+    const where = excluirId
+      ? 'SELECT id FROM productos WHERE slug = $1 AND id <> $2'
+      : 'SELECT id FROM productos WHERE slug = $1';
+    const dup = await pool.query(where, params);
+    if (dup.rows.length === 0) return slug;
+    slug = `${base}-${intento++}`;
+  }
 };
 
 // GET /api/productos?buscar=&categoria_id=&tipo=&activo=
@@ -44,12 +83,16 @@ const getProductos = async (req, res, next) => {
 
     if (trimSafe(buscar)) {
       params.push(`%${buscar.trim()}%`);
-      condiciones.push(`(p.nombre ILIKE $${idx} OR p.codigo ILIKE $${idx})`);
+      condiciones.push(`(p.nombre ILIKE $${idx} OR p.codigo ILIKE $${idx} OR p.marca ILIKE $${idx} OR p.modelos_compatibles ILIKE $${idx})`);
       idx++;
     }
 
     if (categoria_id) {
-      params.push(parseInt(categoria_id, 10));
+      const catId = parseInt(categoria_id, 10);
+      if (!Number.isInteger(catId) || catId <= 0) {
+        return res.status(400).json({ success: false, message: 'categoria_id debe ser un entero positivo.' });
+      }
+      params.push(catId);
       condiciones.push(`p.categoria_id = $${idx}`);
       idx++;
     }
@@ -156,13 +199,20 @@ const createProducto = async (req, res, next) => {
       return res.status(409).json({ success: false, message: 'Ya existe un producto con ese código SKU.' });
     }
 
+    const errorRef = await validarReferencias(categoria_id, modelo_iphone_id, tipo);
+    if (errorRef) {
+      return res.status(400).json({ success: false, message: errorRef });
+    }
+
+    const slug = await slugUnicoProducto(nombre.trim());
+
     const result = await pool.query(
       `INSERT INTO productos
          (codigo, nombre, tipo, descripcion, categoria_id,
-          modelo_iphone_id, marca, stock_minimo, modelos_compatibles)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+          modelo_iphone_id, marca, stock_minimo, modelos_compatibles, slug)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
        RETURNING id, codigo, nombre, tipo, marca, descripcion,
-                 stock_minimo, activo, created_at`,
+                 stock_minimo, slug, activo, created_at`,
       [
         codigo.trim(),
         nombre.trim(),
@@ -173,8 +223,11 @@ const createProducto = async (req, res, next) => {
         trimSafe(marca),
         stock_minimo,
         trimSafe(modelos_compatibles),
+        slug,
       ]
     );
+
+    registrarAuditoria(req.user, 'productos', result.rows[0].id, 'crear', null, result.rows[0]);
 
     res.status(201).json({
       success: true,
@@ -217,26 +270,42 @@ const updateProducto = async (req, res, next) => {
       return res.status(409).json({ success: false, message: 'Ya existe otro producto con ese código SKU.' });
     }
 
+    const actual = await pool.query('SELECT * FROM productos WHERE id = $1', [id]);
+    if (actual.rows.length === 0) {
+      return res.status(404).json({ success: false, message: 'Producto no encontrado.' });
+    }
+
+    const errorRef = await validarReferencias(categoria_id, modelo_iphone_id, tipo);
+    if (errorRef) {
+      return res.status(400).json({ success: false, message: errorRef });
+    }
+
+    // El slug solo cambia si cambia el nombre; se conserva para no romper enlaces públicos.
+    const slug = nombre.trim() !== actual.rows[0].nombre || !actual.rows[0].slug
+      ? await slugUnicoProducto(nombre.trim(), id)
+      : actual.rows[0].slug;
+
     const result = await pool.query(
       `UPDATE productos SET
          codigo=$1, nombre=$2, tipo=$3, descripcion=$4, categoria_id=$5,
          modelo_iphone_id=$6, marca=$7, stock_minimo=$8,
-         modelos_compatibles=$9, updated_at=NOW()
-       WHERE id=$10
-       RETURNING id, codigo, nombre, tipo, marca, stock_minimo, activo, updated_at`,
+         modelos_compatibles=$9, slug=$10, updated_at=NOW()
+       WHERE id=$11
+       RETURNING id, codigo, nombre, tipo, marca, stock_minimo, slug, activo, updated_at`,
       [
         codigo.trim(), nombre.trim(), tipo,
         trimSafe(descripcion), categoria_id,
         tipo === 'iphone' ? (modelo_iphone_id || null) : null,
         trimSafe(marca), stock_minimo,
-        trimSafe(modelos_compatibles),
-        id,
+        trimSafe(modelos_compatibles), slug, id,
       ]
     );
 
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Producto no encontrado.' });
     }
+
+    registrarAuditoria(req.user, 'productos', id, 'editar', actual.rows[0], result.rows[0]);
 
     res.json({ success: true, data: result.rows[0], message: 'Producto actualizado correctamente.' });
   } catch (err) {
@@ -265,6 +334,8 @@ const toggleEstadoProducto = async (req, res, next) => {
     if (result.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Producto no encontrado.' });
     }
+
+    registrarAuditoria(req.user, 'productos', id, 'estado', { activo: !activo }, result.rows[0]);
 
     const estado = activo ? 'activado' : 'desactivado';
     res.json({ success: true, data: result.rows[0], message: `Producto ${estado} correctamente.` });

@@ -44,6 +44,14 @@ export class ServicioService {
       params = params.set('cliente_id', String(filtros.cliente_id));
     }
 
+    if (filtros.fecha_desde) {
+      params = params.set('fecha_desde', filtros.fecha_desde);
+    }
+
+    if (filtros.fecha_hasta) {
+      params = params.set('fecha_hasta', filtros.fecha_hasta);
+    }
+
     if (filtros.limite) {
       params = params.set('limite', String(filtros.limite));
     }

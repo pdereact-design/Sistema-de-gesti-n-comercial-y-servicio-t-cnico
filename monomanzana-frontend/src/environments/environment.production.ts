@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
   apiUrl: '/api',
-  whatsappNumber: '',
+  whatsappNumber: '51982763213',
 };

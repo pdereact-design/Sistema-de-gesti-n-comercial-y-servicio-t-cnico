@@ -26,41 +26,23 @@ type FiltroCatalogo = 'todos' | TipoCatalogo;
 export class CatalogoPublico {
   private readonly catalogoService = inject(CatalogoService);
   private readonly numeroWhatsApp = environment.whatsappNumber;
-  protected readonly whatsappConfigurado = computed(
-    () => this.numeroWhatsApp.replace(/\D/g, '').length >= 8,
-  );
 
-  protected readonly imagenProducto = (productoId: number, varianteId?: number | null): string | null =>
-    imagenProductoCatalogo(productoId, varianteId);
+  protected readonly imagenProducto = (producto: ProductoCatalogo, varianteId?: number | null): string | null =>
+    imagenProductoCatalogo(producto, varianteId);
   protected readonly imagenSeccion = (clave: keyof typeof IMAGENES_SECCIONES) => IMAGENES_SECCIONES[clave];
   protected readonly currentYear = new Date().getFullYear();
   protected readonly productos = signal<ProductoCatalogo[]>([]);
   protected readonly cargando = signal(true);
   protected readonly error = signal('');
-  protected readonly busqueda = signal('');
   protected readonly filtro = signal<FiltroCatalogo>('todos');
   protected readonly variantesElegidas = signal<Record<number, number>>({});
 
   protected readonly productosFiltrados = computed(() => {
-    const termino = this.busqueda().trim().toLocaleLowerCase();
     const tipo = this.filtro();
 
-    return this.productos().filter((producto) => {
-      const coincideTipo = tipo === 'todos' || producto.tipo === tipo;
-      const texto = [
-        producto.nombre,
-        producto.marca,
-        producto.descripcion,
-        producto.categoria,
-        producto.modelo_iphone,
-        producto.modelos_compatibles,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLocaleLowerCase();
-
-      return coincideTipo && (!termino || texto.includes(termino));
-    });
+    return this.productos().filter(
+      (producto) => tipo === 'todos' || producto.tipo === tipo,
+    );
   });
 
   protected readonly productosDestacados = computed(() => this.productosFiltrados().slice(0, 10));
@@ -122,7 +104,9 @@ export class CatalogoPublico {
   }
 
   protected nombreTipo(tipo: TipoCatalogo): string {
-    return tipo === 'iphone' ? 'iPhone' : 'Accesorio';
+    if (tipo === 'iphone') return 'iPhone';
+    if (tipo === 'accesorio') return 'Accesorio';
+    return 'Repuesto';
   }
 
   protected nombreCondicion(condicion: VarianteCatalogo['condicion']): string {

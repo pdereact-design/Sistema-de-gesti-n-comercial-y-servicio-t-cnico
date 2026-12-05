@@ -25,17 +25,29 @@
     </div>
 
     <div class="st-filters">
-      <input type="search" placeholder="Buscar orden, cliente o modelo..." [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)">
+      <input type="search" placeholder="Buscar orden, cliente, modelo o IMEI..." [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)">
       <select [ngModel]="filtroEstado()" (ngModelChange)="filtroEstado.set($event)">
         <option value="">Todos los estados</option>
         <option value="recibido">Recibido</option><option value="diagnostico">Diagnóstico</option>
+        <option value="presupuesto">Presupuesto</option><option value="aprobado">Aprobado</option>
         <option value="en_reparacion">En reparación</option><option value="esperando_repuesto">Esperando repuesto</option>
+        <option value="revision_final">Revisión final</option>
         <option value="listo">Listo</option><option value="entregado">Entregado</option><option value="cancelado">Cancelado</option>
       </select>
       <select [ngModel]="filtroPrioridad()" (ngModelChange)="filtroPrioridad.set($event)">
         <option value="">Todas las prioridades</option><option value="baja">Baja</option><option value="normal">Normal</option>
         <option value="alta">Alta</option><option value="urgente">Urgente</option>
       </select>
+      @if (tecnicos().length > 0) {
+        <select [ngModel]="filtroTecnico()" (ngModelChange)="filtroTecnico.set($event)">
+          <option value="">Todos los técnicos</option>
+          @for (tecnico of tecnicos(); track tecnico.id) {
+            <option [value]="tecnico.id">{{ tecnico.nombre }} {{ tecnico.apellido }}</option>
+          }
+        </select>
+      }
+      <input type="date" [ngModel]="filtroFechaDesde()" (ngModelChange)="filtroFechaDesde.set($event)" title="Fecha de ingreso desde">
+      <input type="date" [ngModel]="filtroFechaHasta()" (ngModelChange)="filtroFechaHasta.set($event)" title="Fecha de ingreso hasta">
       <button class="st-btn st-btn--light" type="button" (click)="limpiarFiltros()">Limpiar</button>
     </div>
 
@@ -94,7 +106,7 @@
         @for (r of orden.repuestos; track r.id) { <div class="st-detail-item"><span>{{ r.producto }} × {{ r.cantidad }}</span><strong>S/ {{ formatoPrecio(r.subtotal) }}</strong></div> }
         @empty { <p>No se han registrado repuestos.</p> }
       </div>
-      <div class="st-detail-section"><div class="st-detail-item"><span>Repuestos</span><strong>S/ {{ formatoPrecio(orden.costo_repuestos) }}</strong></div><div class="st-detail-item"><span>Mano de obra</span><strong>S/ {{ formatoPrecio(orden.costo_mano_obra) }}</strong></div><div class="st-detail-item st-detail-total"><span>Total</span><strong>S/ {{ formatoPrecio(orden.total) }}</strong></div></div>
+      <div class="st-detail-section"><div class="st-detail-item"><span>Repuestos</span><strong>S/ {{ formatoPrecio(orden.costo_repuestos) }}</strong></div><div class="st-detail-item"><span>Mano de obra</span><strong>S/ {{ formatoPrecio(orden.costo_mano_obra) }}</strong></div>@if (orden.monto_presupuesto != null) { <div class="st-detail-item"><span>Presupuesto</span><strong>S/ {{ formatoPrecio(orden.monto_presupuesto) }}</strong></div>}<div class="st-detail-item st-detail-total"><span>Total</span><strong>S/ {{ formatoPrecio(orden.total) }}</strong></div></div>
       @if (orden.cobrado) {
         <div class="st-detail-section">
           <h3>Pago registrado</h3>
@@ -133,6 +145,7 @@
             <label>Diagnóstico<textarea rows="3" [ngModel]="diagnosticoForm().diagnostico" (ngModelChange)="actualizarDiagnosticoCampo('diagnostico', $event)"></textarea></label>
             <label>Trabajo realizado<textarea rows="3" [ngModel]="diagnosticoForm().trabajo_realizado" (ngModelChange)="actualizarDiagnosticoCampo('trabajo_realizado', $event)"></textarea></label>
             <label>Mano de obra (S/)<input type="number" min="0" step="0.01" [ngModel]="diagnosticoForm().costo_mano_obra" (ngModelChange)="actualizarDiagnosticoCampo('costo_mano_obra', $event)"></label>
+            <label>Presupuesto (S/)<input type="number" min="0" step="0.01" [ngModel]="diagnosticoForm().presupuesto" (ngModelChange)="actualizarDiagnosticoCampo('presupuesto', $event)" placeholder="Cotización presentada al cliente"></label>
             <label>Observaciones<textarea rows="2" [ngModel]="diagnosticoForm().observaciones" (ngModelChange)="actualizarDiagnosticoCampo('observaciones', $event)"></textarea></label>
             @if (puedeAsignar()) {
               <label>Técnico responsable
@@ -163,6 +176,9 @@
           <div class="st-detail-section">
             <div class="st-detail-item"><span>Repuestos</span><strong>S/ {{ formatoPrecio(orden.costo_repuestos) }}</strong></div>
             <div class="st-detail-item"><span>Mano de obra</span><strong>S/ {{ formatoPrecio(orden.costo_mano_obra) }}</strong></div>
+            @if (orden.monto_presupuesto != null) {
+              <div class="st-detail-item"><span>Presupuesto</span><strong>S/ {{ formatoPrecio(orden.monto_presupuesto) }}</strong></div>
+            }
             <div class="st-detail-item st-detail-total"><span>Total a cobrar</span><strong>S/ {{ formatoPrecio(orden.total) }}</strong></div>
           </div>
           @if (orden.observaciones) {
@@ -219,6 +235,7 @@
             <label>Diagnóstico<textarea rows="3" [ngModel]="diagnosticoForm().diagnostico" (ngModelChange)="actualizarDiagnosticoCampo('diagnostico', $event)" placeholder="Describe la falla encontrada..."></textarea></label>
             <label>Trabajo realizado<textarea rows="3" [ngModel]="diagnosticoForm().trabajo_realizado" (ngModelChange)="actualizarDiagnosticoCampo('trabajo_realizado', $event)" placeholder="Describe el trabajo realizado..."></textarea></label>
             <label>Mano de obra (S/)<input type="number" min="0" step="0.01" [ngModel]="diagnosticoForm().costo_mano_obra" (ngModelChange)="actualizarDiagnosticoCampo('costo_mano_obra', $event)"></label>
+            <label>Presupuesto (S/)<input type="number" min="0" step="0.01" [ngModel]="diagnosticoForm().presupuesto" (ngModelChange)="actualizarDiagnosticoCampo('presupuesto', $event)" placeholder="Cotización presentada al cliente"></label>
             <label>Observaciones<textarea rows="2" [ngModel]="diagnosticoForm().observaciones" (ngModelChange)="actualizarDiagnosticoCampo('observaciones', $event)"></textarea></label>
           </section>
         }
@@ -275,7 +292,7 @@
         <label>Cliente<select [ngModel]="formulario().cliente_id" (ngModelChange)="actualizarCampo('cliente_id', $event)"><option value="">Sin cliente asignado</option>@for (c of clientes(); track c.id) { <option [value]="c.id">{{ c.nombre }} {{ c.apellido }} — {{ c.telefono || c.cedula || 'Sin documento' }}</option> }</select></label>
         <h3>Información del equipo</h3>
         <label>Modelo de iPhone <span class="st-required">Obligatorio</span><select required [ngModel]="formulario().modelo_iphone_id" (ngModelChange)="actualizarCampo('modelo_iphone_id', $event)"><option value="">Seleccionar modelo</option>@for (m of modelos(); track m.id) { <option [value]="m.id">{{ m.nombre }}</option> }</select></label>
-        <div class="st-form__row"><label>IMEI<input type="text" maxlength="20" [ngModel]="formulario().imei" (ngModelChange)="actualizarCampo('imei', $event)"></label><label>Capacidad<select [ngModel]="formulario().capacidad" (ngModelChange)="actualizarCampo('capacidad', $event)"><option value="">Seleccionar</option><option>64 GB</option><option>128 GB</option><option>256 GB</option><option>512 GB</option><option>1 TB</option><option>2 TB</option></select></label></div>
+        <div class="st-form__row"><label>IMEI<input type="text" maxlength="20" [ngModel]="formulario().imei" (ngModelChange)="actualizarCampo('imei', $event)"></label><label>Número de serie<input type="text" maxlength="50" [ngModel]="formulario().serie" (ngModelChange)="actualizarCampo('serie', $event)"></label><label>Capacidad<select [ngModel]="formulario().capacidad" (ngModelChange)="actualizarCampo('capacidad', $event)"><option value="">Seleccionar</option><option>64 GB</option><option>128 GB</option><option>256 GB</option><option>512 GB</option><option>1 TB</option><option>2 TB</option></select></label></div>
         <div class="st-form__row"><label>Color<input [ngModel]="formulario().color" (ngModelChange)="actualizarCampo('color', $event)"></label><label>Prioridad<select [ngModel]="formulario().prioridad" (ngModelChange)="actualizarCampo('prioridad', $event)"><option value="baja">Baja</option><option value="normal">Normal</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label></div>
         <label>Condición de ingreso<textarea rows="3" [ngModel]="formulario().condicion_entrada" (ngModelChange)="actualizarCampo('condicion_entrada', $event)"></textarea></label>
         <h3>Información de la reparación</h3>

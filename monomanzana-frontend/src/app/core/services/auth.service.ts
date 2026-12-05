@@ -27,10 +27,29 @@ export class AuthService {
   readonly estaAutenticado = computed(() => this._usuario() !== null);
   readonly rol = computed(() => this._usuario()?.rol ?? null);
 
+  // Mensaje único que el login muestra tras una redirección (p. ej. sesión expirada)
+  private readonly _avisoSesion = signal('');
+  readonly avisoSesion = this._avisoSesion.asReadonly();
+
+  avisarSesion(mensaje: string): void {
+    this._avisoSesion.set(mensaje);
+  }
+
+  consumirAvisoSesion(): string {
+    const aviso = this._avisoSesion();
+    this._avisoSesion.set('');
+    return aviso;
+  }
+
   constructor() {
-    // Restaurar sesión al recargar si hay token válido
+    // Restaurar sesión al recargar si hay token válido.
+    // setTimeout: el interceptor JWT inyecta AuthService; lanzar la
+    // petición dentro del constructor provoca dependencia circular (NG0200)
+    // y el error limpia la sesión, expulsando al usuario tras recargar.
     if (this.getToken()) {
-      this.cargarPerfil().subscribe({ error: () => this.limpiarSesion() });
+      setTimeout(() => {
+        this.cargarPerfil().subscribe({ error: () => this.limpiarSesion() });
+      });
     }
   }
 
@@ -49,14 +68,15 @@ export class AuthService {
       );
   }
 
-  // GET /api/auth/me
-  cargarPerfil(): Observable<ApiResponse<UsuarioAuth>> {
+  // GET /api/auth/me — el backend responde { success, usuario }
+  cargarPerfil(): Observable<ApiResponse<UsuarioAuth> & { usuario?: UsuarioAuth }> {
     return this.http
-      .get<ApiResponse<UsuarioAuth>>(`${environment.apiUrl}/auth/me`)
+      .get<ApiResponse<UsuarioAuth> & { usuario?: UsuarioAuth }>(`${environment.apiUrl}/auth/me`)
       .pipe(
         tap((res) => {
-          if (res.success && res.data) {
-            this._usuario.set(res.data);
+          const perfil = res.usuario ?? res.data;
+          if (res.success && perfil) {
+            this._usuario.set(perfil);
           }
         }),
         catchError((err) =>
@@ -76,9 +96,9 @@ export class AuthService {
       );
   }
 
-  logout(): void {
+  logout(redirigir = true): void {
     this.limpiarSesion();
-    this.router.navigate(['/login']);
+    if (redirigir) this.router.navigate(['/login']);
   }
 
   getToken(): string | null {

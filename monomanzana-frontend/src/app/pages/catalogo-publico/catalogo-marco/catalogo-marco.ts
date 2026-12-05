@@ -22,20 +22,22 @@ export class CatalogoMarco {
     return numero ? `https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}` : null;
   })();
 
-  protected opcionActiva(opcion: 'inicio' | 'catalogo' | 'iphone' | 'accesorios' | 'servicio'): boolean {
+  protected opcionActiva(opcion: 'inicio' | 'catalogo' | 'iphone' | 'accesorios' | 'repuestos' | 'servicio'): boolean {
     const ruta = this.router.url.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
     const tipo = this.router.parseUrl(this.router.url).queryParams['tipo'];
 
     switch (opcion) {
       case 'inicio':
-        return ruta === '/catalogo';
+        return ruta === '/';
       case 'catalogo':
-        return (ruta === '/catalogo/productos' && !tipo)
+        return (ruta === '/catalogo' && !tipo)
           || ruta.startsWith('/catalogo/producto/');
       case 'iphone':
-        return ruta === '/catalogo/productos' && tipo === 'iphone';
+        return ruta === '/catalogo' && tipo === 'iphone';
       case 'accesorios':
-        return ruta === '/catalogo/productos' && tipo === 'accesorio';
+        return ruta === '/catalogo' && tipo === 'accesorio';
+      case 'repuestos':
+        return ruta === '/catalogo' && tipo === 'repuesto';
       case 'servicio':
         return ruta === '/catalogo/servicio-tecnico';
     }
@@ -45,7 +47,7 @@ export class CatalogoMarco {
 
   protected buscar(): void {
     const termino = this.busqueda().trim();
-    this.router.navigate(['/catalogo/productos'], { queryParams: { q: termino || null } });
+    this.router.navigate(['/catalogo'], { queryParams: { q: termino || null } });
     this.menuAbierto.set(false);
   }
 }

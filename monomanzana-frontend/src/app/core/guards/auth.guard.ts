@@ -12,8 +12,24 @@ export const authGuard: CanActivateFn = (_route, _state) => {
     return true;
   }
 
-  router.navigate(['/login']);
-  return false;
+  if (!auth.getToken()) {
+    if (!auth.avisoSesion()) {
+      auth.avisarSesion('Inicia sesión para continuar.');
+    }
+    return router.createUrlTree(['/login']);
+  }
+
+  // Hay token guardado pero el perfil aún no cargó (recarga de página).
+  // Esperar /auth/me antes de decidir para no expulsar al usuario.
+  return auth.cargarPerfil().pipe(
+    map((respuesta) =>
+      respuesta.success ? true : router.createUrlTree(['/login']),
+    ),
+    catchError(() => {
+      auth.avisarSesion('Tu sesión expiró. Inicia sesión nuevamente.');
+      return of(router.createUrlTree(['/login']));
+    }),
+  );
 };
 
 // Redirige al dashboard si ya hay sesión activa (evita ver el login logueado)
@@ -22,11 +38,20 @@ export const publicGuard: CanActivateFn = (_route, _state) => {
   const router = inject(Router);
 
   if (auth.estaAutenticado()) {
-    router.navigate(['/']);
-    return false;
+    return router.createUrlTree(['/admin']);
   }
 
-  return true;
+  if (!auth.getToken()) {
+    return true;
+  }
+
+  // Token presente pero perfil sin cargar: resolver antes de mostrar el login.
+  return auth.cargarPerfil().pipe(
+    map((respuesta) =>
+      respuesta.success ? router.createUrlTree(['/admin']) : true,
+    ),
+    catchError(() => of(true)),
+  );
 };
 
 
@@ -47,7 +72,7 @@ export const adminGuard: CanActivateFn = () => {
     map((respuesta) =>
       respuesta.success && auth.tieneRol('admin')
         ? true
-        : router.createUrlTree(['/']),
+        : router.createUrlTree(['/admin']),
     ),
     catchError(() => of(router.createUrlTree(['/login']))),
   );
@@ -74,7 +99,7 @@ export const roleGuard: CanActivateFn = (route) => {
     map((respuesta) =>
       respuesta.success && tieneAcceso()
         ? true
-        : router.createUrlTree(['/']),
+        : router.createUrlTree(['/admin']),
     ),
     catchError(() => of(router.createUrlTree(['/login']))),
   );

@@ -35,4 +35,15 @@ const trimSafe = (valor) => {
   return t.length > 0 ? t : null;
 };
 
-module.exports = { parsePrecioConDefault, parseStockMinimo, trimSafe };
+// Genera un slug URL-safe a partir de un texto (minúsculas, sin acentos, guiones).
+const generarSlug = (texto) => {
+  if (typeof texto !== 'string') return '';
+  return texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+};
+
+module.exports = { parsePrecioConDefault, parseStockMinimo, trimSafe, generarSlug };

@@ -11,7 +11,6 @@ import {
   enlaceCompraWhatsApp,
   precioCatalogo,
   variantePredeterminada,
-  telefonoWhatsAppValido,
 } from '../../../core/utils/catalogo-publico.utils';
 import { environment } from '../../../../environments/environment';
 import { CatalogoMarco } from '../catalogo-marco/catalogo-marco';
@@ -33,8 +32,8 @@ export class CatalogoTienda {
   private readonly destroyRef = inject(DestroyRef);
   private readonly whatsapp = environment.whatsappNumber;
 
-  protected readonly imagenProducto = (productoId: number, varianteId?: number | null): string | null =>
-    imagenProductoCatalogo(productoId, varianteId);
+  protected readonly imagenProducto = (producto: ProductoCatalogo, varianteId?: number | null): string | null =>
+    imagenProductoCatalogo(producto, varianteId);
   protected readonly year = new Date().getFullYear();
   protected readonly cargando = signal(true);
   protected readonly error = signal('');
@@ -42,7 +41,6 @@ export class CatalogoTienda {
   protected readonly busqueda = signal('');
   protected readonly filtro = signal<FiltroTienda>('todos');
   protected readonly elegidas = signal<Record<number, number>>({});
-  protected readonly whatsappConfigurado = Boolean(telefonoWhatsAppValido(this.whatsapp));
 
   protected readonly filtrados = computed(() => {
     const termino = this.busqueda().trim().toLocaleLowerCase('es-PE');
@@ -62,7 +60,7 @@ export class CatalogoTienda {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((parametros) => {
         const tipo = parametros.get('tipo');
-        this.filtro.set(tipo === 'iphone' || tipo === 'accesorio' ? tipo : 'todos');
+        this.filtro.set(tipo === 'iphone' || tipo === 'accesorio' || tipo === 'repuesto' ? tipo : 'todos');
         this.busqueda.set(parametros.get('q') ?? '');
       });
     this.cargar();
@@ -84,14 +82,14 @@ export class CatalogoTienda {
           this.cargando.set(false);
         },
         error: () => {
-          this.error.set('No se pudo cargar el catálogo. Comprueba que el backend esté encendido.');
+          this.error.set('No pudimos cargar el catálogo. Verifica que el servidor esté funcionando e inténtalo nuevamente.');
           this.cargando.set(false);
         },
       });
   }
 
   protected elegirFiltro(tipo: FiltroTienda): void {
-    this.router.navigate(['/catalogo/productos'], {
+    this.router.navigate(['/catalogo'], {
       queryParams: { tipo: tipo === 'todos' ? null : tipo, q: this.busqueda() || null },
     });
   }

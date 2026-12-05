@@ -16,9 +16,11 @@ const {
 
 } = require('../services/servicio.service');
 
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 
-const ESTADOS_VALIDOS   = ['recibido', 'diagnostico', 'en_reparacion', 'esperando_repuesto', 'listo', 'entregado', 'cancelado'];
+
+const ESTADOS_VALIDOS   = ['recibido', 'diagnostico', 'presupuesto', 'aprobado', 'en_reparacion', 'esperando_repuesto', 'revision_final', 'listo', 'entregado', 'cancelado'];
 
 const METODOS_PAGO      = ['efectivo', 'tarjeta', 'transferencia', 'mixto'];
 
@@ -52,7 +54,7 @@ const crearOrden = async (req, res, next) => {
 
     const {
 
-      cliente_id, modelo_iphone_id, imei, capacidad, color,
+      cliente_id, modelo_iphone_id, imei, serie, capacidad, color,
 
       condicion_entrada, problema_reportado, prioridad, fecha_estimada,
 
@@ -65,6 +67,52 @@ const crearOrden = async (req, res, next) => {
     if (!problema_reportado?.trim()) {
 
       return res.status(400).json({ success: false, message: 'problema_reportado es obligatorio.' });
+
+    }
+
+
+
+    // Validar enums y formatos antes de tocar la DB para responder 400 y no 500.
+
+    const PRIORIDADES_VALIDAS = ['baja', 'normal', 'alta', 'urgente'];
+
+    if (prioridad !== undefined && prioridad !== null && prioridad !== '' && !PRIORIDADES_VALIDAS.includes(prioridad)) {
+
+      return res.status(400).json({ success: false, message: `prioridad debe ser: ${PRIORIDADES_VALIDAS.join(', ')}.` });
+
+    }
+
+    const idPositivo = (v) => v !== undefined && v !== null && v !== '' && Number.isInteger(Number(v)) && Number(v) > 0;
+
+    for (const campo of ['cliente_id', 'modelo_iphone_id', 'tecnico_id']) {
+
+      if (req.body[campo] !== undefined && req.body[campo] !== null && req.body[campo] !== '' && !idPositivo(req.body[campo])) {
+
+        return res.status(400).json({ success: false, message: `${campo} debe ser un entero positivo.` });
+
+      }
+
+    }
+
+    if (fecha_estimada) {
+
+      const f = new Date(fecha_estimada);
+
+      if (Number.isNaN(f.getTime())) {
+
+        return res.status(400).json({ success: false, message: 'fecha_estimada debe ser una fecha válida.' });
+
+      }
+
+    }
+
+    for (const [campo, max] of Object.entries({ imei: 20, serie: 50, capacidad: 20, color: 50 })) {
+
+      if (typeof req.body[campo] === 'string' && req.body[campo].trim().length > max) {
+
+        return res.status(400).json({ success: false, message: `${campo} no puede superar ${max} caracteres.` });
+
+      }
 
     }
 
@@ -124,11 +172,11 @@ const crearOrden = async (req, res, next) => {
 
          (numero_orden, cliente_id, recibido_por, tecnico_id, modelo_iphone_id,
 
-          imei, capacidad, color, condicion_entrada, problema_reportado,
+          imei, serie, capacidad, color, condicion_entrada, problema_reportado,
 
           prioridad, fecha_estimada, observaciones)
 
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 
        RETURNING *`,
 
@@ -145,6 +193,8 @@ const crearOrden = async (req, res, next) => {
         modelo_iphone_id || null,
 
         imei?.trim()  || null,
+
+        serie?.trim() || null,
 
         capacidad?.trim() || null,
 
@@ -168,6 +218,11 @@ const crearOrden = async (req, res, next) => {
 
     res.status(201).json({ success: true, data: result.rows[0], message: 'Orden registrada.' });
 
+    registrarAuditoria(req.user, 'ordenes_servicio', result.rows[0].id, 'crear', null, {
+      numero_orden: result.rows[0].numero_orden,
+      estado: result.rows[0].estado,
+    });
+
   } catch (err) {
 
     next(err);
@@ -184,7 +239,7 @@ const getOrdenes = async (req, res, next) => {
 
   try {
 
-    const { estado, prioridad, tecnico_id, cliente_id, limite } = req.query;
+    const { estado, prioridad, tecnico_id, cliente_id, fecha_desde, fecha_hasta, limite } = req.query;
 
     const params = [];
 
@@ -234,7 +289,15 @@ const getOrdenes = async (req, res, next) => {
 
     if (tecnico_id && req.user.rol === 'admin') {
 
-      params.push(parseInt(tecnico_id, 10));
+      const tid = parseInt(tecnico_id, 10);
+
+      if (!Number.isInteger(tid) || tid <= 0) {
+
+        return res.status(400).json({ success: false, message: 'tecnico_id debe ser un entero positivo.' });
+
+      }
+
+      params.push(tid);
 
       condiciones.push(`o.tecnico_id = $${idx}`);
 
@@ -246,7 +309,15 @@ const getOrdenes = async (req, res, next) => {
 
     if (cliente_id) {
 
-      params.push(parseInt(cliente_id, 10));
+      const cid = parseInt(cliente_id, 10);
+
+      if (!Number.isInteger(cid) || cid <= 0) {
+
+        return res.status(400).json({ success: false, message: 'cliente_id debe ser un entero positivo.' });
+
+      }
+
+      params.push(cid);
 
       condiciones.push(`o.cliente_id = $${idx}`);
 
@@ -256,9 +327,50 @@ const getOrdenes = async (req, res, next) => {
 
 
 
+    if (fecha_desde) {
+
+      const f = new Date(fecha_desde);
+
+      if (Number.isNaN(f.getTime())) {
+
+        return res.status(400).json({ success: false, message: 'fecha_desde debe ser una fecha válida.' });
+
+      }
+
+      params.push(f);
+
+      condiciones.push(`o.created_at >= $${idx}`);
+
+      idx++;
+
+    }
+
+
+
+    if (fecha_hasta) {
+
+      const f = new Date(fecha_hasta);
+
+      if (Number.isNaN(f.getTime())) {
+
+        return res.status(400).json({ success: false, message: 'fecha_hasta debe ser una fecha válida.' });
+
+      }
+
+      params.push(f);
+
+      // fecha_hasta es inclusiva: se toma como fin del día indicado
+      condiciones.push(`o.created_at < ($${idx}::date + INTERVAL '1 day')`);
+
+      idx++;
+
+    }
+
+
+
     const where = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
 
-    const limit = Math.min(parseInt(limite, 10) || 50, 200);
+    const limit = Math.min(Math.max(parseInt(limite, 10) || 50, 1), 200);
 
 
 
@@ -270,7 +382,7 @@ const getOrdenes = async (req, res, next) => {
               o.metodo_pago, o.monto_efectivo,
               o.monto_tarjeta, o.monto_transferencia,
               o.created_at, o.fecha_estimada,
-              o.tecnico_id,
+              o.tecnico_id, o.imei, o.serie,
 
               c.nombre AS cliente_nombre, c.apellido AS cliente_apellido,
 
@@ -430,15 +542,18 @@ const actualizarDiagnostico = async (req, res, next) => {
 
 
 
-    const { diagnostico, trabajo_realizado, costo_mano_obra, observaciones } = req.body;
+    const { diagnostico, trabajo_realizado, costo_mano_obra, presupuesto, observaciones } = req.body;
 
 
 
     let costoMO;
+    let montoPresupuesto;
 
     try {
 
       costoMO = parsePrecioConDefault(costo_mano_obra, 'costo_mano_obra', null);
+
+      montoPresupuesto = parsePrecioConDefault(presupuesto, 'presupuesto', null);
 
     } catch (e) {
 
@@ -458,15 +573,17 @@ const actualizarDiagnostico = async (req, res, next) => {
 
            costo_mano_obra  = COALESCE($3, costo_mano_obra),
 
+           monto_presupuesto = COALESCE($5, monto_presupuesto),
+
            total            = costo_repuestos + COALESCE($3, costo_mano_obra),
 
            observaciones    = COALESCE($4, observaciones),
 
            updated_at       = NOW()
 
-       WHERE id = $5
+       WHERE id = $6
 
-       RETURNING id, estado, diagnostico, trabajo_realizado, costo_mano_obra, total`,
+       RETURNING id, estado, diagnostico, trabajo_realizado, costo_mano_obra, monto_presupuesto, total`,
 
       [
 
@@ -478,6 +595,8 @@ const actualizarDiagnostico = async (req, res, next) => {
 
         observaciones?.trim()     || null,
 
+        montoPresupuesto,
+
         id,
 
       ]
@@ -487,6 +606,14 @@ const actualizarDiagnostico = async (req, res, next) => {
 
 
     res.json({ success: true, data: result.rows[0], message: 'Diagnóstico actualizado.' });
+
+    registrarAuditoria(req.user, 'ordenes_servicio', id, 'diagnostico', null, {
+      diagnostico:       diagnostico?.trim()       || null,
+      trabajo_realizado: trabajo_realizado?.trim() || null,
+      costo_mano_obra:   costoMO,
+      presupuesto:       montoPresupuesto,
+      total:             result.rows[0].total,
+    });
 
   } catch (err) {
 
@@ -513,6 +640,14 @@ const asignarTecnico = async (req, res, next) => {
     const { tecnico_id } = req.body;
 
     if (!tecnico_id) return res.status(400).json({ success: false, message: 'tecnico_id es obligatorio.' });
+
+    const tid = Number(tecnico_id);
+
+    if (!Number.isInteger(tid) || tid <= 0) {
+
+      return res.status(400).json({ success: false, message: 'tecnico_id debe ser un entero positivo.' });
+
+    }
 
 
 
@@ -553,6 +688,10 @@ const asignarTecnico = async (req, res, next) => {
 
 
     res.json({ success: true, data: result.rows[0], message: 'Técnico asignado.' });
+
+    registrarAuditoria(req.user, 'ordenes_servicio', id, 'asignar_tecnico', null, {
+      tecnico_id: result.rows[0].tecnico_id,
+    });
 
   } catch (err) {
 
@@ -658,8 +797,11 @@ const actualizarEstado = async (req, res, next) => {
 
     const result = await client.query(
 
-      `UPDATE ordenes_servicio SET estado = $1, updated_at = NOW()
-
+      `UPDATE ordenes_servicio SET estado = $1, updated_at = NOW(),
+         monto_presupuesto = CASE
+           WHEN $1::varchar = 'presupuesto' AND monto_presupuesto IS NULL THEN COALESCE(total, 0)
+           ELSE monto_presupuesto
+         END
        WHERE id = $2
 
        RETURNING id, numero_orden, estado`,
@@ -675,6 +817,10 @@ const actualizarEstado = async (req, res, next) => {
 
 
     res.json({ success: true, data: result.rows[0], message: `Estado actualizado a ${estado}.` });
+
+    registrarAuditoria(req.user, 'ordenes_servicio', id, 'estado',
+      { estado: orden.rows[0].estado },
+      { estado: result.rows[0].estado });
 
   } catch (err) {
 
@@ -835,6 +981,11 @@ const agregarRepuesto = async (req, res, next) => {
 
 
     res.status(201).json({ success: true, data: repuesto, message: 'Repuesto agregado y stock descontado.' });
+
+    registrarAuditoria(req.user, 'ordenes_servicio', id, 'repuesto', null, {
+      variante_id: repuesto.variante_id ?? variante_id,
+      cantidad: cant,
+    });
 
   } catch (err) {
 
@@ -1024,6 +1175,10 @@ const cobrarOrden = async (req, res, next) => {
     await client.query('COMMIT');
     transaccionIniciada = false;
 
+    registrarAuditoria(req.user, 'ordenes_servicio', id, 'cobro',
+      { estado: orden.estado },
+      { metodo_pago, total: result.rows[0].total });
+
     return res.json({
       success: true,
       message: 'Orden cobrada y entregada correctamente.',
@@ -1161,6 +1316,10 @@ const cancelarOrden = async (req, res, next) => {
 
 
     res.json({ success: true, message: 'Orden cancelada y repuestos devueltos al inventario.' });
+
+    registrarAuditoria(req.user, 'ordenes_servicio', id, 'cancelar',
+      { estado: orden.rows[0]?.estado ?? null },
+      { motivo: motivo?.trim() || null });
 
   } catch (err) {
 

@@ -2,7 +2,7 @@
   <main class="mm-main mm-service-public">
     <div class="mm-wrap">
       <nav class="mm-breadcrumb" aria-label="Ruta de navegación">
-        <a routerLink="/catalogo">Inicio</a><span>›</span><strong>Servicio técnico</strong>
+        <a routerLink="/">Inicio</a><span>›</span><strong>Servicio técnico</strong>
       </nav>
 
       <section class="mm-service-public__hero">
@@ -16,7 +16,7 @@
             } @else {
               <span class="mm-btn mm-btn--muted">WhatsApp pendiente de configuración</span>
             }
-            <a class="mm-btn mm-btn--ghost" href="#consultas">Ver consultas frecuentes →</a>
+            <a class="mm-btn mm-btn--ghost" routerLink="/catalogo/servicio-tecnico" fragment="consultas">Ver consultas frecuentes →</a>
           </div>
         </div>
         <div class="mm-service-public__image">
@@ -54,6 +54,59 @@
             </article>
           }
         </div>
+      </section>
+
+      <section class="mm-service-public__section" id="estado">
+        <span class="mm-kicker">CONSULTA TU ORDEN</span>
+        <h2>¿Ya dejaste tu equipo? Revisa su estado</h2>
+        <p>Ingresa al menos uno de estos datos para consultar el estado de tu orden de servicio.</p>
+        <form class="mm-service-public__consulta" (ngSubmit)="consultarEstado()">
+          <label>
+            <span>Número de orden</span>
+            <input type="text" [(ngModel)]="consultaNumeroInput" name="numero" placeholder="ST-AAAAMMDD-XXXXXX" />
+          </label>
+          <label>
+            <span>IMEI del equipo</span>
+            <input type="text" [(ngModel)]="consultaImeiInput" name="imei" placeholder="IMEI" />
+          </label>
+          <label>
+            <span>Número de serie</span>
+            <input type="text" [(ngModel)]="consultaSerieInput" name="serie" placeholder="Número de serie" />
+          </label>
+          <label>
+            <span>Nombre del cliente</span>
+            <input type="text" [(ngModel)]="consultaClienteInput" name="cliente" placeholder="Nombre y apellido" />
+          </label>
+          <button class="mm-btn mm-btn--gradient" type="submit" [disabled]="cargandoConsulta()">
+            {{ cargandoConsulta() ? 'Consultando...' : 'Consultar estado' }}
+          </button>
+        </form>
+        @if (errorConsulta()) {
+          <p class="mm-service-public__error">{{ errorConsulta() }}</p>
+        }
+        @if (consultaRealizada()) {
+          @if (resultadosConsulta().length === 0) {
+            <p class="mm-service-public__vacio">No se encontraron órdenes con esos datos.</p>
+          } @else {
+            <ul class="mm-service-public__resultados">
+              @for (orden of resultadosConsulta(); track orden.numero_orden) {
+                <li class="mm-service-public__resultado">
+                  <div>
+                    <strong>{{ orden.numero_orden }}</strong>
+                    <small>{{ orden.modelo_iphone || 'Equipo' }}{{ orden.capacidad ? ' · ' + orden.capacidad : '' }}{{ orden.color ? ' · ' + orden.color : '' }}</small>
+                  </div>
+                  <span class="mm-service-public__estado">{{ etiquetaEstadoPublico(orden.estado) }}</span>
+                  @if (orden.monto_presupuesto != null) {
+                    <small>Presupuesto: S/ {{ orden.monto_presupuesto | number:'1.2-2' }}</small>
+                  }
+                  @if (orden.fecha_estimada) {
+                    <small>Fecha estimada: {{ orden.fecha_estimada | date:'dd/MM/yyyy' }}</small>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        }
       </section>
 
       <section class="mm-service-public__bottom">

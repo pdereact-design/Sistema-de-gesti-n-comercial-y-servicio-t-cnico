@@ -40,13 +40,45 @@ cp .env.example .env
 # Requiere DB_ADMIN_USER y DB_ADMIN_PASSWORD en .env con permiso CREATEDB
 npm run db:setup
 
-# Aplicar las 8 migraciones (crea todas las tablas)
+# Aplicar las 16 migraciones (crea todas las tablas)
 npm run db:migrate
 
 # Crear el usuario administrador inicial
 # Requiere ADMIN_PASSWORD en .env (mínimo 8 caracteres)
 npm run db:seed
+
+# (Opcional) Poblar el catálogo de demostración:
+# 6 iPhone, 6 accesorios y 3 repuestos con stock e IMEIs de prueba.
+# Idempotente: se puede repetir sin duplicar. Los repuestos no se
+# muestran en el catálogo público; se usan en servicio técnico.
+npm run db:seed:catalogo
+
+# (Opcional) Poblar datos de demostración:
+# usuarios por rol, clientes, órdenes de servicio, ventas y caja.
+# Idempotente: se puede repetir sin duplicar.
+npm run db:seed:demo
 ```
+
+### Datos de demostración (`db:seed:demo`)
+
+Crea todo lo necesario para probar el sistema sin cargar datos a mano:
+
+| Usuario | Rol | Contraseña |
+|---|---|---|
+| `admin@monomanzana.com` | admin | `ADMIN_PASSWORD` del `.env` |
+| `ventas@demo.com` | ventas | `ventas2026` |
+| `almacen@demo.com` | almacen | `almacen2026` |
+| `tecnico@demo.com` | tecnico | `tecnico2026` |
+
+Además siembra: 4 clientes, 4 órdenes de servicio en distintos estados
+(`ST-DEMO-001` a `ST-DEMO-004`, una en `presupuesto` con
+`monto_presupuesto` para la consulta pública), 3 ventas con sus
+movimientos de caja e inventario, y una sesión de caja abierta para el
+admin. Los repuestos y accesorios vendidos descuentan stock de forma
+coherente.
+
+> **Importante:** estas credenciales son solo para demostración. En un
+deployment real, cambia las contraseñas desde el panel de administración.
 
 Las migraciones son idempotentes: si ya fueron aplicadas, se omiten automáticamente. No las ejecutes en una base con datos existentes si las tablas ya están creadas.
 
@@ -62,6 +94,30 @@ Las migraciones son idempotentes: si ya fueron aplicadas, se omiten automáticam
 | 006 | inventario_variantes.sql | Vincula inventario con variantes, agrega triggers de integridad |
 | 007 | detalle_ventas_variante.sql | Agrega variante_id y unidad_fisica_id a detalle_ventas |
 | 008 | servicio_tecnico.sql | Agrega campos de cobro a órdenes de servicio |
+| 009 | agregar_medio_pago_movimientos_caja.sql | Medio de pago en movimientos de caja |
+| 010 | importes_por_medio_pago.sql | Importes por medio de pago en ventas y cierre |
+| 011 | productos_slug.sql | Columna `slug` única en productos para URLs públicas |
+| 012 | auditoria.sql | Tabla `auditoria` para historial de cambios importantes |
+| 013 | flujo_servicio_fase02.sql | Amplía estados de órdenes y acciones de auditoría |
+| 014 | ordenes_serie.sql | Columna `serie` en órdenes de servicio |
+| 015 | ordenes_presupuesto.sql | Columna `monto_presupuesto` en órdenes de servicio |
+| 016 | unidad_vendido_retorno.sql | Permite volver un iPhone vendido a disponible (anulación de ventas) |
+
+### Auditoría
+
+Los controladores registran en la tabla `auditoria` cada creación, edición y
+cambio de estado sobre usuarios, productos, variantes, categorías, modelos,
+clientes y órdenes de servicio (quién, cuándo, valores antes y después).
+Consulta manual:
+
+```sql
+SELECT * FROM auditoria ORDER BY created_at DESC LIMIT 50;
+```
+
+### Respaldo y restauración
+
+Ver `docs/RESPALDO_Y_RESTAURACION.md` para la política de copias, los comandos
+`pg_dump`/`psql` y los casos de verificación de restauración.
 
 ---
 
@@ -139,7 +195,6 @@ Filtros opcionales: `tipo=iphone` o `tipo=accesorio`, `categoria_id` y `buscar`.
 | POST | `/` | admin | Registrar usuario |
 | PUT | `/:id` | admin | Editar usuario |
 | PATCH | `/:id/estado` | admin | Activar o desactivar |
-| DELETE | `/:id` | admin | Desactivar usuario |
 
 ### Clientes — `/api/clientes`
 
@@ -222,7 +277,7 @@ Filtros opcionales: `tipo=iphone` o `tipo=accesorio`, `categoria_id` y `buscar`.
 
 | Método | Ruta | Roles | Descripción |
 |---|---|---|---|
-| GET | `/` | admin, ventas | Listar ventas |
+| GET | `/` | admin, ventas | Listar ventas (filtros: estado, cliente_id, fecha_desde/hasta, producto_id, metodo_pago; admin además usuario_id) |
 | GET | `/:id` | admin, ventas | Detalle con líneas |
 | POST | `/` | admin, ventas | Registrar venta |
 | POST | `/:id/anular` | admin | Anular venta y devolver stock |
@@ -258,7 +313,7 @@ Métodos de pago: `efectivo`, `tarjeta`, `transferencia`, `mixto`. Para `mixto` 
 
 | Método | Ruta | Roles | Descripción |
 |---|---|---|---|
-| GET | `/` | admin, ventas, tecnico | Listar órdenes |
+| GET | `/` | admin, ventas, tecnico | Listar órdenes (filtros: estado, prioridad, tecnico_id, cliente_id, fecha_desde/hasta) |
 | GET | `/:id` | admin, ventas, tecnico | Detalle con repuestos |
 | POST | `/` | admin, ventas, tecnico | Crear orden |
 | PUT | `/:id/diagnostico` | admin, tecnico | Actualizar diagnóstico y costos |
@@ -275,14 +330,14 @@ Estados de orden: `recibido → diagnostico → en_reparacion → esperando_repu
 ## Pruebas automatizadas
 
 ```bash
-# Ejecutar los 10 casos funcionales y de concurrencia
+# Ejecutar las suites funcionales y de concurrencia (acceso, caja, ventas, servicio)
 node tests/run-tests.js
 ```
 
 Crea `monomanzana_test` automáticamente, ejecuta las pruebas y la elimina al terminar. Requiere `DB_ADMIN_USER` y `DB_ADMIN_PASSWORD` en `.env`.
 
 ```bash
-# Verificar que los 26 módulos cargan sin errores
+# Verificar que todos los módulos cargan sin errores
 node tests/check-modules.js
 ```
 
@@ -293,23 +348,27 @@ node tests/check-modules.js
 ```
 monomanzana-backend/
 ├── database/
-│   ├── migrations/        # 8 migraciones SQL (001–008)
+│   ├── migrations/        # 16 migraciones SQL (001–016)
 │   ├── migrate.js          # Runner de migraciones
 │   ├── seed.js             # Crea usuario admin inicial
+│   ├── seed_catalogo.js    # Catálogo de demostración (productos, stock, IMEIs)
+│   ├── seed_demo.js        # Datos demo: usuarios por rol, clientes, órdenes, ventas, caja
 │   └── setup.js            # Crea la base de datos
+├── docs/
+│   └── RESPALDO_Y_RESTAURACION.md  # Política y procedimiento de respaldo
 ├── src/
 │   ├── config/db.js        # Pool de conexiones PostgreSQL
 │   ├── controllers/        # Lógica de cada módulo (11 archivos)
 │   ├── middlewares/        # JWT (verifyToken, verifyRole) y errorHandler
 │   ├── routes/             # Rutas de la API (10 archivos)
-│   ├── services/           # Lógica reutilizable (inventario, ventas, servicio)
+│   ├── services/           # Lógica reutilizable (inventario, ventas, servicio, auditoría)
 │   ├── utils/validators.js # Validaciones numéricas y de cadenas
 │   └── app.js              # Punto de entrada del servidor
 ├── tests/
-│   ├── funcional/          # Pruebas de caja, ventas y servicio técnico
+│   ├── funcional/          # Pruebas de acceso, caja, ventas y servicio técnico
 │   ├── setup/              # Helpers de DB y servidor para pruebas
 │   ├── check-modules.js    # Verifica carga de módulos
-│   └── run-tests.js        # Runner de las 3 suites
+│   └── run-tests.js        # Runner de las 4 suites
 ├── .env.example            # Plantilla de variables de entorno
 ├── .gitignore
 └── package.json

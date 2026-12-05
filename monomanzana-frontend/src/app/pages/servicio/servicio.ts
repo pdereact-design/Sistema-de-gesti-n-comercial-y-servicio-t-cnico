@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -78,6 +78,9 @@ export class Servicio implements OnInit {
   protected readonly busqueda = signal('');
   protected readonly filtroEstado = signal<FiltroEstado>('');
   protected readonly filtroPrioridad = signal<FiltroPrioridad>('');
+  protected readonly filtroTecnico = signal('');
+  protected readonly filtroFechaDesde = signal('');
+  protected readonly filtroFechaHasta = signal('');
 
   protected readonly mostrarFormulario = signal(false);
   protected readonly mostrarDetalle = signal(false);
@@ -92,6 +95,7 @@ export class Servicio implements OnInit {
     diagnostico: '',
     trabajo_realizado: '',
     costo_mano_obra: '0',
+    presupuesto: '',
     observaciones: '',
   });
 
@@ -108,6 +112,7 @@ export class Servicio implements OnInit {
     cliente_id: '',
     modelo_iphone_id: '',
     imei: '',
+    serie: '',
     capacidad: '',
     color: '',
     condicion_entrada: '',
@@ -127,12 +132,19 @@ export class Servicio implements OnInit {
     const texto = this.normalizar(this.busqueda());
     const estado = this.filtroEstado();
     const prioridad = this.filtroPrioridad();
+    const tecnico = this.filtroTecnico();
+    const fechaDesde = this.filtroFechaDesde();
+    const fechaHasta = this.filtroFechaHasta();
     return this.ordenes().filter(orden => {
       if (estado && orden.estado !== estado) return false;
       if (prioridad && orden.prioridad !== prioridad) return false;
+      if (tecnico && String(orden.tecnico_id ?? '') !== tecnico) return false;
+      const dia = orden.created_at?.slice(0, 10);
+      if (fechaDesde && (!dia || dia < fechaDesde)) return false;
+      if (fechaHasta && (!dia || dia > fechaHasta)) return false;
       if (!texto) return true;
       const contenido = [orden.numero_orden, orden.cliente_nombre, orden.cliente_apellido,
-        orden.tecnico, orden.modelo, orden.problema_reportado].filter(Boolean).join(' ');
+        orden.tecnico, orden.modelo, orden.problema_reportado, orden.imei].filter(Boolean).join(' ');
       return this.normalizar(contenido).includes(texto);
     });
   });
@@ -149,12 +161,34 @@ export class Servicio implements OnInit {
   protected readonly ordenesListas = computed(() => this.ordenes().filter(o => o.estado === 'listo').length);
   protected readonly ordenesEntregadas = computed(() => this.ordenes().filter(o => o.estado === 'entregado').length);
 
-  ngOnInit(): void { this.cargarOrdenes(); }
+  // Recarga desde el backend al cambiar filtros (el backend ya filtra por
+  // estado, prioridad, técnico y fechas; la búsqueda de texto sigue local).
+  private readonly recargarAlFiltrar = effect(() => {
+    this.filtroEstado();
+    this.filtroPrioridad();
+    this.filtroTecnico();
+    this.filtroFechaDesde();
+    this.filtroFechaHasta();
+    this.cargarOrdenes();
+  });
+
+  ngOnInit(): void {
+    // El filtro por técnico solo aplica a quienes ven órdenes de todo el equipo.
+    if (this.auth.tieneRol('admin', 'ventas')) this.cargarTecnicos();
+  }
 
   protected cargarOrdenes(): void {
     this.cargando.set(true);
     this.error.set('');
-    this.servicio.listar({ limite: 200 }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    const tecnico = this.filtroTecnico();
+    this.servicio.listar({
+      limite: 200,
+      estado: this.filtroEstado() || undefined,
+      prioridad: this.filtroPrioridad() || undefined,
+      tecnico_id: tecnico ? Number(tecnico) : undefined,
+      fecha_desde: this.filtroFechaDesde() || undefined,
+      fecha_hasta: this.filtroFechaHasta() || undefined,
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: respuesta => { this.ordenes.set(respuesta.data ?? []); this.cargando.set(false); },
       error: err => { this.error.set(err.error?.message ?? 'No se pudieron cargar las órdenes.'); this.cargando.set(false); },
     });
@@ -162,7 +196,7 @@ export class Servicio implements OnInit {
 
   protected abrirFormulario(): void {
     this.error.set(''); this.aviso.set('');
-    this.formulario.set({ cliente_id: '', modelo_iphone_id: '', imei: '', capacidad: '', color: '',
+    this.formulario.set({ cliente_id: '', modelo_iphone_id: '', imei: '', serie: '', capacidad: '', color: '',
       condicion_entrada: '', problema_reportado: '', prioridad: 'normal', fecha_estimada: '', tecnico_id: '', observaciones: '' });
     this.mostrarFormulario.set(true);
     this.cargarCatalogos();
@@ -207,6 +241,7 @@ export class Servicio implements OnInit {
       cliente_id: d.cliente_id ? Number(d.cliente_id) : null,
       modelo_iphone_id: d.modelo_iphone_id ? Number(d.modelo_iphone_id) : null,
       imei: d.imei.trim() || undefined,
+      serie: d.serie.trim() || undefined,
       capacidad: d.capacidad.trim() || undefined,
       color: d.color.trim() || undefined,
       condicion_entrada: d.condicion_entrada.trim() || undefined,
@@ -238,7 +273,9 @@ export class Servicio implements OnInit {
           this.estadoEditado.set(orden.estado);
           this.tecnicoEditado.set(orden.tecnico_id ? String(orden.tecnico_id) : '');
           this.diagnosticoForm.set({ diagnostico: orden.diagnostico ?? '', trabajo_realizado: orden.trabajo_realizado ?? '',
-            costo_mano_obra: String(orden.costo_mano_obra ?? 0), observaciones: orden.observaciones ?? '' });
+            costo_mano_obra: String(orden.costo_mano_obra ?? 0),
+            presupuesto: orden.monto_presupuesto != null ? String(orden.monto_presupuesto) : '',
+            observaciones: orden.observaciones ?? '' });
           if (modo === 'gestion') {
             this.repuestosPendientes.set([]);
             this.varianteRepuesto.set('');
@@ -278,6 +315,7 @@ export class Servicio implements OnInit {
       d.diagnostico.trim() !== (orden.diagnostico ?? '').trim() ||
       d.trabajo_realizado.trim() !== (orden.trabajo_realizado ?? '').trim() ||
       Number(d.costo_mano_obra) !== Number(orden.costo_mano_obra ?? 0) ||
+      Number(d.presupuesto || 0) !== Number(orden.monto_presupuesto ?? 0) ||
       d.observaciones.trim() !== (orden.observaciones ?? '').trim()
     );
 
@@ -300,6 +338,7 @@ export class Servicio implements OnInit {
       d.diagnostico.trim() !== (orden.diagnostico ?? '').trim() ||
       d.trabajo_realizado.trim() !== (orden.trabajo_realizado ?? '').trim() ||
       costo !== Number(orden.costo_mano_obra ?? 0) ||
+      Number(d.presupuesto || 0) !== Number(orden.monto_presupuesto ?? 0) ||
       d.observaciones.trim() !== (orden.observaciones ?? '').trim()
     );
     const tecnicoCambio = this.puedeAsignar() &&
@@ -320,6 +359,11 @@ export class Servicio implements OnInit {
         this.errorGestion.set('El costo de mano de obra no es válido.');
         return;
       }
+      const presupuesto = d.presupuesto.trim() ? Number(d.presupuesto) : undefined;
+      if (presupuesto !== undefined && (!Number.isFinite(presupuesto) || presupuesto < 0)) {
+        this.errorGestion.set('El presupuesto no es válido.');
+        return;
+      }
     }
 
     if (tecnicoCambio && !Number(this.tecnicoEditado())) {
@@ -328,10 +372,13 @@ export class Servicio implements OnInit {
     }
 
     const transiciones: Record<EstadoServicio, EstadoServicio[]> = {
-      recibido: ['diagnostico'],
-      diagnostico: ['en_reparacion', 'esperando_repuesto', 'cancelado'],
-      en_reparacion: ['esperando_repuesto', 'listo'],
-      esperando_repuesto: ['en_reparacion'],
+      recibido: ['diagnostico', 'cancelado'],
+      diagnostico: ['presupuesto', 'en_reparacion', 'esperando_repuesto', 'cancelado'],
+      presupuesto: ['aprobado', 'diagnostico', 'cancelado'],
+      aprobado: ['en_reparacion', 'cancelado'],
+      en_reparacion: ['esperando_repuesto', 'revision_final', 'listo'],
+      esperando_repuesto: ['en_reparacion', 'revision_final'],
+      revision_final: ['listo', 'en_reparacion'],
       listo: ['entregado'],
       entregado: [],
       cancelado: [],
@@ -360,7 +407,7 @@ export class Servicio implements OnInit {
       }
     }
 
-    const estadosConRepuestos: EstadoServicio[] = ['diagnostico', 'en_reparacion', 'esperando_repuesto'];
+    const estadosConRepuestos: EstadoServicio[] = ['diagnostico', 'presupuesto', 'en_reparacion', 'esperando_repuesto'];
     if (pendientes.length && !estadosConRepuestos.includes(orden.estado) &&
         !rutaEstados.some(estado => estadosConRepuestos.includes(estado))) {
       this.errorGestion.set('Para agregar repuestos, primero selecciona un estado de diagnóstico o reparación.');
@@ -374,6 +421,7 @@ export class Servicio implements OnInit {
         diagnostico: d.diagnostico.trim(),
         trabajo_realizado: d.trabajo_realizado.trim(),
         costo_mano_obra: costo,
+        presupuesto: d.presupuesto.trim() ? Number(d.presupuesto) : undefined,
         observaciones: d.observaciones.trim(),
       };
       acciones.push({ request: this.servicio.actualizarDiagnostico(orden.id, payload) });
@@ -580,6 +628,7 @@ export class Servicio implements OnInit {
         diagnostico: orden.diagnostico ?? '',
         trabajo_realizado: orden.trabajo_realizado ?? '',
         costo_mano_obra: String(orden.costo_mano_obra ?? 0),
+        presupuesto: orden.monto_presupuesto != null ? String(orden.monto_presupuesto) : '',
         observaciones: orden.observaciones ?? '',
       });
       this.tecnicoEditado.set(orden.tecnico_id ? String(orden.tecnico_id) : '');
@@ -623,6 +672,7 @@ export class Servicio implements OnInit {
         diagnostico: d.diagnostico.trim(),
         trabajo_realizado: d.trabajo_realizado.trim(),
         costo_mano_obra: costo,
+        presupuesto: d.presupuesto.trim() ? Number(d.presupuesto) : undefined,
         observaciones: d.observaciones.trim(),
       }));
     }
@@ -701,18 +751,25 @@ export class Servicio implements OnInit {
         if (!r.data) return;
         this.ordenSeleccionada.set(r.data); this.estadoEditado.set(r.data.estado);
         this.tecnicoEditado.set(r.data.tecnico_id ? String(r.data.tecnico_id) : '');
-        this.diagnosticoForm.set({ diagnostico: r.data.diagnostico ?? '', trabajo_realizado: r.data.trabajo_realizado ?? '', costo_mano_obra: String(r.data.costo_mano_obra ?? 0), observaciones: r.data.observaciones ?? '' });
+        this.diagnosticoForm.set({ diagnostico: r.data.diagnostico ?? '', trabajo_realizado: r.data.trabajo_realizado ?? '', costo_mano_obra: String(r.data.costo_mano_obra ?? 0), presupuesto: r.data.monto_presupuesto != null ? String(r.data.monto_presupuesto) : '', observaciones: r.data.observaciones ?? '' });
       },
       error: e => this.errorGestion.set(e.error?.message ?? 'No se pudo actualizar el detalle.'),
     });
   }
 
-  protected limpiarFiltros(): void { this.busqueda.set(''); this.filtroEstado.set(''); this.filtroPrioridad.set(''); }
+  protected limpiarFiltros(): void {
+    this.busqueda.set('');
+    this.filtroEstado.set('');
+    this.filtroPrioridad.set('');
+    this.filtroTecnico.set('');
+    this.filtroFechaDesde.set('');
+    this.filtroFechaHasta.set('');
+  }
   protected nombreCliente(o: OrdenServicio): string { return [o.cliente_nombre, o.cliente_apellido].filter(Boolean).join(' ') || 'Sin cliente registrado'; }
   protected formatoPrecio(v: number | string | null | undefined): string { return Number(v ?? 0).toFixed(2); }
   protected formatoFecha(v: string | null | undefined): string { return v ? new Date(v).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'; }
   protected etiquetaEstado(e: EstadoServicio): string {
-    const labels: Record<EstadoServicio, string> = { recibido: 'Recibido', diagnostico: 'Diagnóstico', en_reparacion: 'En reparación', esperando_repuesto: 'Esperando repuesto', listo: 'Listo', entregado: 'Entregado', cancelado: 'Cancelado' };
+    const labels: Record<EstadoServicio, string> = { recibido: 'Recibido', diagnostico: 'Diagnóstico', presupuesto: 'Presupuesto', aprobado: 'Aprobado', en_reparacion: 'En reparación', esperando_repuesto: 'Esperando repuesto', revision_final: 'Revisión final', listo: 'Listo', entregado: 'Entregado', cancelado: 'Cancelado' };
     return labels[e] ?? e;
   }
   protected etiquetaPrioridad(p: PrioridadServicio): string {
@@ -721,15 +778,18 @@ export class Servicio implements OnInit {
   }
   protected puedeAgregarRepuestos(): boolean {
     const o = this.ordenSeleccionada();
-    return this.puedeGestionar() && !!o && ['diagnostico', 'en_reparacion', 'esperando_repuesto'].includes(o.estado);
+    return this.puedeGestionar() && !!o && ['diagnostico', 'presupuesto', 'en_reparacion', 'esperando_repuesto'].includes(o.estado);
   }
   protected opcionesEstado(): EstadoServicio[] {
     const estado = this.ordenSeleccionada()?.estado;
     const transiciones: Record<EstadoServicio, EstadoServicio[]> = {
-      recibido: ['diagnostico'],
-      diagnostico: ['en_reparacion', 'esperando_repuesto'],
-      en_reparacion: ['esperando_repuesto', 'listo'],
-      esperando_repuesto: ['en_reparacion'],
+      recibido: ['diagnostico', 'cancelado'],
+      diagnostico: ['presupuesto', 'en_reparacion', 'esperando_repuesto', 'cancelado'],
+      presupuesto: ['aprobado', 'diagnostico', 'cancelado'],
+      aprobado: ['en_reparacion', 'cancelado'],
+      en_reparacion: ['esperando_repuesto', 'revision_final', 'listo'],
+      esperando_repuesto: ['en_reparacion', 'revision_final'],
+      revision_final: ['listo', 'en_reparacion'],
       listo: [],
       entregado: [],
       cancelado: [],

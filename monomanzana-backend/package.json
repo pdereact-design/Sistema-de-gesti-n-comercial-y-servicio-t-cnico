@@ -8,7 +8,9 @@
     "db:setup":   "node database/setup.js",
     "db:migrate": "node database/migrate.js",
     "db:seed":    "node database/seed.js",
-    "test":       "node --test tests/funcional/caja.test.js tests/funcional/ventas.test.js tests/funcional/servicio.test.js"
+    "db:seed:catalogo": "node database/seed_catalogo.js",
+    "db:seed:demo":     "node database/seed_demo.js",
+    "test":       "node tests/run-tests.js"
   },
   "keywords": [],
   "author": "",

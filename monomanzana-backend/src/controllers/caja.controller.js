@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { parsePrecioConDefault } = require('../utils/validators');
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 // Consultar la sesión abierta de un usuario
 const sesionAbierta = async (usuarioId) => {
@@ -67,6 +68,10 @@ const abrirSesion = async (req, res, next) => {
 
     await client.query('COMMIT');
 
+    registrarAuditoria(req.user, 'sesiones_caja', result.rows[0].id, 'crear', null, {
+      monto_apertura: monto, observaciones: observaciones?.trim() || null,
+    });
+
     res.status(201).json({
       success: true,
       message: 'Sesión de caja abierta.',
@@ -129,7 +134,7 @@ const getSesiones = async (req, res, next) => {
     }
 
     const where = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
-    const limit = Math.min(parseInt(limite, 10) || 50, 200);
+    const limit = Math.min(Math.max(parseInt(limite, 10) || 50, 1), 200);
 
     const result = await pool.query(
       `SELECT s.id, s.usuario_id, u.nombre AS usuario, s.monto_apertura,
@@ -248,6 +253,10 @@ const registrarMovimiento = async (req, res, next) => {
 
     await client.query('COMMIT');
 
+    registrarAuditoria(req.user, 'movimientos_caja', result.rows[0].id, 'crear', null, {
+      sesion_id: sesionResult.rows[0].id, tipo, monto: montoValido, medio_pago: medioValido, concepto: concepto.trim(),
+    });
+
     res.status(201).json({
       success: true,
       message: 'Movimiento registrado.',
@@ -317,7 +326,7 @@ const getMovimientos = async (req, res, next) => {
     }
 
     const where = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
-    const limit = Math.min(parseInt(limite, 10) || 100, 500);
+    const limit = Math.min(Math.max(parseInt(limite, 10) || 100, 1), 500);
 
     const result = await pool.query(
       `SELECT m.id, m.sesion_id, m.tipo, m.monto, m.medio_pago, m.concepto,
@@ -405,6 +414,11 @@ const cerrarSesion = async (req, res, next) => {
     }
 
     await client.query('COMMIT');
+
+    registrarAuditoria(req.user, 'sesiones_caja', sesion.id, 'estado', { estado: 'abierta' }, {
+      estado: 'cerrada', monto_cierre: montoCierre, monto_esperado: montoEsperado, diferencia,
+      observaciones: observaciones?.trim() || null,
+    });
 
     res.json({
       success: true,

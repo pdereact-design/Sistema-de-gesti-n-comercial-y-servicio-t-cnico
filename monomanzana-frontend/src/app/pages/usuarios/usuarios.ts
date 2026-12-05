@@ -120,10 +120,13 @@ export class Usuarios implements OnInit {
     this.busqueda.set(valor);
   }
 
+  protected readonly mostrarPassword = signal(false);
+
   protected abrirCrear(): void {
     this.form = this.formularioVacio();
     this.editandoId = null;
     this.errorModal.set('');
+    this.mostrarPassword.set(false);
     this.modal.set('crear');
   }
 

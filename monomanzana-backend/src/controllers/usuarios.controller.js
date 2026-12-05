@@ -1,5 +1,6 @@
 const bcrypt = require('bcryptjs');
 const pool   = require('../config/db');
+const { registrarAuditoria } = require('../services/auditoria.service');
 
 // Roles válidos del sistema
 const ROLES_VALIDOS = ['admin', 'ventas', 'almacen', 'tecnico'];
@@ -88,8 +89,13 @@ const createUsuario = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'La contraseña debe tener al menos 8 caracteres.' });
     }
 
+    const rolId = Number(rol_id);
+    if (!Number.isInteger(rolId) || rolId <= 0) {
+      return res.status(400).json({ success: false, message: 'rol_id debe ser un entero positivo.' });
+    }
+
     // Verificar que el rol existe
-    const rolResult = await pool.query('SELECT id, nombre FROM roles WHERE id = $1', [rol_id]);
+    const rolResult = await pool.query('SELECT id, nombre FROM roles WHERE id = $1', [rolId]);
     if (rolResult.rows.length === 0) {
       return res.status(400).json({ success: false, message: 'El rol especificado no existe.' });
     }
@@ -110,6 +116,8 @@ const createUsuario = async (req, res, next) => {
        RETURNING id, nombre, apellido, email, rol_id, activo, created_at`,
       [nombre.trim(), apellido.trim(), email.toLowerCase().trim(), hash, rol_id]
     );
+
+    registrarAuditoria(req.user, 'usuarios', result.rows[0].id, 'crear', null, result.rows[0]);
 
     res.status(201).json({
       success: true,
@@ -139,14 +147,22 @@ const updateUsuario = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'El formato del email no es válido.' });
     }
 
-    // Verificar que el usuario existe
-    const usuarioActual = await pool.query('SELECT id FROM usuarios WHERE id = $1', [id]);
+    // Verificar que el usuario existe (sin exponer el hash de la contraseña)
+    const usuarioActual = await pool.query(
+      'SELECT id, nombre, apellido, email, rol_id, activo FROM usuarios WHERE id = $1',
+      [id]
+    );
     if (usuarioActual.rows.length === 0) {
       return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
     }
 
+    const rolId = Number(rol_id);
+    if (!Number.isInteger(rolId) || rolId <= 0) {
+      return res.status(400).json({ success: false, message: 'rol_id debe ser un entero positivo.' });
+    }
+
     // Verificar que el rol existe
-    const rolResult = await pool.query('SELECT id FROM roles WHERE id = $1', [rol_id]);
+    const rolResult = await pool.query('SELECT id FROM roles WHERE id = $1', [rolId]);
     if (rolResult.rows.length === 0) {
       return res.status(400).json({ success: false, message: 'El rol especificado no existe.' });
     }
@@ -167,6 +183,8 @@ const updateUsuario = async (req, res, next) => {
        RETURNING id, nombre, apellido, email, rol_id, activo, updated_at`,
       [nombre.trim(), apellido.trim(), email.toLowerCase().trim(), rol_id, id]
     );
+
+    registrarAuditoria(req.user, 'usuarios', id, 'editar', usuarioActual.rows[0], result.rows[0]);
 
     res.json({ success: true, data: result.rows[0], message: 'Usuario actualizado correctamente.' });
   } catch (err) {
@@ -203,35 +221,10 @@ const toggleEstadoUsuario = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
     }
 
+    registrarAuditoria(req.user, 'usuarios', id, 'estado', { activo: !activo }, result.rows[0]);
+
     const estado = activo ? 'activado' : 'desactivado';
     res.json({ success: true, data: result.rows[0], message: `Usuario ${estado} correctamente.` });
-  } catch (err) {
-    next(err);
-  }
-};
-
-// DELETE /api/usuarios/:id — desactiva el usuario permanentemente, no lo elimina
-const deleteUsuario = async (req, res, next) => {
-  try {
-    const id = parseInt(req.params.id, 10);
-    if (isNaN(id)) {
-      return res.status(400).json({ success: false, message: 'El ID debe ser un número.' });
-    }
-
-    if (id === req.user.id) {
-      return res.status(400).json({ success: false, message: 'No puedes desactivar tu propia cuenta.' });
-    }
-
-    const result = await pool.query(
-      'UPDATE usuarios SET activo=false, updated_at=NOW() WHERE id=$1 RETURNING id',
-      [id]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(404).json({ success: false, message: 'Usuario no encontrado.' });
-    }
-
-    res.json({ success: true, message: 'Usuario desactivado correctamente.' });
   } catch (err) {
     next(err);
   }
@@ -244,5 +237,4 @@ module.exports = {
   createUsuario,
   updateUsuario,
   toggleEstadoUsuario,
-  deleteUsuario,
 };

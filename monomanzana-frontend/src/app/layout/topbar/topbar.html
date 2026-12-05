@@ -4,20 +4,58 @@
 
   <span class="topbar__date">{{ fechaHoy() }}</span>
 
-  <button
-    class="topbar__btn"
-    type="button"
-    title="Notificaciones"
-    aria-label="Notificaciones"
-  >
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/>
-    </svg>
+  <div class="topbar__notif-wrap">
+    <button
+      class="topbar__btn"
+      type="button"
+      title="Notificaciones"
+      aria-label="Notificaciones"
+      [attr.aria-expanded]="notificacionesAbiertas()"
+      (click)="toggleNotificaciones()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/>
+      </svg>
 
-    @if (notificaciones() > 0) {
-      <span class="topbar__notif-dot"></span>
+      @if (totalAlertas() > 0) {
+        <span class="topbar__notif-count">{{ totalAlertas() > 9 ? '9+' : totalAlertas() }}</span>
+      }
+    </button>
+
+    @if (notificacionesAbiertas()) {
+      <div class="topbar__notif-backdrop" (click)="cerrarNotificaciones()"></div>
+      <div class="topbar__notif-panel" role="dialog" aria-label="Notificaciones">
+        <header class="topbar__notif-head">
+          <strong>Notificaciones</strong>
+          <small>Alertas de stock mínimo</small>
+        </header>
+
+        @if (cargandoAlertas()) {
+          <p class="topbar__notif-empty">Cargando alertas…</p>
+        } @else if (errorAlertas()) {
+          <p class="topbar__notif-empty">No se pudieron cargar las alertas.</p>
+        } @else if (!alertas().length) {
+          <p class="topbar__notif-empty">Sin alertas: todo el stock está por encima del mínimo.</p>
+        } @else {
+          <ul class="topbar__notif-list">
+            @for (alerta of alertas().slice(0, 6); track alerta.variante_id) {
+              <li>
+                <span class="topbar__notif-dot-item"></span>
+                <span class="topbar__notif-text">{{ alertaTexto(alerta) }}</span>
+              </li>
+            }
+            @if (alertas().length > 6) {
+              <li class="topbar__notif-more">y {{ alertas().length - 6 }} más…</li>
+            }
+          </ul>
+        }
+
+        <a class="topbar__notif-link" routerLink="/admin/inventario" (click)="cerrarNotificaciones()">
+          Ver inventario →
+        </a>
+      </div>
     }
-  </button>
+  </div>
 
   <button
     class="topbar__password-btn"

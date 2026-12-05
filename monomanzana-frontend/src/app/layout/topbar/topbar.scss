@@ -89,7 +89,7 @@
     }
   }
 
-  &__notif-dot {
+  .topbar__notif-dot {
     position: absolute;
     top: 7px;
     right: 7px;
@@ -473,3 +473,117 @@
     width: 100%;
   }
 }
+
+  .topbar__notif-wrap {
+    position: relative;
+  }
+
+  .topbar__notif-count {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--danger);
+    color: #fff;
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+    border: 1px solid #fff;
+  }
+
+  .topbar__notif-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+  }
+
+  .topbar__notif-panel {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    z-index: 50;
+    width: 320px;
+    max-width: calc(100vw - 40px);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-out);
+    overflow: hidden;
+  }
+
+  .topbar__notif-head {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border);
+
+    strong {
+      font-size: 0.85rem;
+      color: var(--text-primary);
+    }
+
+    small {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+    }
+  }
+
+  .topbar__notif-list {
+    list-style: none;
+    margin: 0;
+    padding: 8px 0;
+    max-height: 280px;
+    overflow-y: auto;
+
+    li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 16px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+  }
+
+  .topbar__notif-dot-item {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--danger);
+  }
+
+  .topbar__notif-more {
+    justify-content: center;
+    color: var(--text-dim);
+    font-style: italic;
+  }
+
+  .topbar__notif-empty {
+    margin: 0;
+    padding: 18px 16px;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    text-align: center;
+  }
+
+  .topbar__notif-link {
+    display: block;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-align: center;
+    text-decoration: none;
+
+    &:hover {
+      background: var(--bg-hover);
+    }
+  }
