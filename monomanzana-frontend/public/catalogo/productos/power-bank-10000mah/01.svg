@@ -1,0 +1,18 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" role="img" aria-labelledby="title desc">
+  <title id="title">Power bank de 10000 mAh</title>
+  <desc id="desc">Ilustración de una batería externa negra con puerto USB-C e indicadores de carga.</desc>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#34383f"/><stop offset="1" stop-color="#111318"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#14202c" flood-opacity=".2"/></filter>
+  </defs>
+  <rect width="640" height="480" rx="30" fill="#f4f6f8"/>
+  <g filter="url(#shadow)" transform="rotate(-8 320 240)">
+    <rect x="150" y="105" width="340" height="270" rx="38" fill="url(#body)"/>
+    <rect x="168" y="123" width="304" height="234" rx="26" fill="none" stroke="#555b65" stroke-width="2"/>
+    <text x="320" y="205" text-anchor="middle" fill="#f4f6f8" font-family="Arial,sans-serif" font-size="30" font-weight="700">POWER BANK</text>
+    <text x="320" y="245" text-anchor="middle" fill="#b8c0ca" font-family="Arial,sans-serif" font-size="22">10000 mAh</text>
+    <circle cx="255" cy="290" r="7" fill="#8dd6c0"/><circle cx="285" cy="290" r="7" fill="#8dd6c0"/><circle cx="315" cy="290" r="7" fill="#8dd6c0"/><circle cx="345" cy="290" r="7" fill="#454b54"/>
+    <rect x="296" y="351" width="48" height="9" rx="4.5" fill="#090a0d" stroke="#707782" stroke-width="2"/>
+    <circle cx="448" cy="290" r="14" fill="#20242a" stroke="#737b86" stroke-width="2"/>
+  </g>
+</svg>

@@ -14,3 +14,16 @@ describe('imágenes del catálogo de repuestos', () => {
     expect(imagenesProductoCatalogo(producto)).toEqual([imagen]);
   });
 });
+
+describe('imágenes del catálogo de productos', () => {
+  it('usa el slug del producto aunque el ID de la base de datos cambie', () => {
+    const producto = { id: 9876, slug: 'iphone-15-pro' };
+
+    expect(imagenProductoCatalogo(producto)).toBe('/catalogo/productos/iphone-15-pro/01.png');
+    expect(imagenesProductoCatalogo(producto)).toEqual([
+      '/catalogo/productos/iphone-15-pro/01.png',
+      '/catalogo/productos/iphone-15-pro/02.png',
+      '/catalogo/productos/iphone-15-pro/03.png',
+    ]);
+  });
+});

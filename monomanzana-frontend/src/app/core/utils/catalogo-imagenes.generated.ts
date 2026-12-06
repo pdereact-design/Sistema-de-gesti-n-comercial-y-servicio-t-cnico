@@ -6,60 +6,51 @@ export const IMAGENES_SECCIONES_GENERADAS: Record<'hero' | 'servicio' | 'iphone'
   "servicio": "/catalogo/secciones/servicio.jpg"
 };
 
-export const IMAGENES_PRODUCTOS_GENERADAS: Record<number, readonly string[]> = {
-  "1": [
-    "/catalogo/productos/1/1.png",
-    "/catalogo/productos/1/2.png",
-    "/catalogo/productos/1/3.png"
+export const IMAGENES_PRODUCTOS_GENERADAS: Record<string, readonly string[]> = {
+  "audifonos-airpods-4": [
+    "/catalogo/productos/audifonos-airpods-4/01.png",
+    "/catalogo/productos/audifonos-airpods-4/02.png"
   ],
-  "2": [
-    "/catalogo/productos/2/1.png",
-    "/catalogo/productos/2/2.jpg"
+  "cable-usb-c-trenzado-1m": [
+    "/catalogo/productos/cable-usb-c-trenzado-1m/01.jpg"
   ],
-  "3": [
-    "/catalogo/productos/3/1.png",
-    "/catalogo/productos/3/2.png",
-    "/catalogo/productos/3/3.png"
+  "cargador-rapido-20w-usb-c": [
+    "/catalogo/productos/cargador-rapido-20w-usb-c/01.jpg"
   ],
-  "4": [
-    "/catalogo/productos/4/1.png",
-    "/catalogo/productos/4/2.png",
-    "/catalogo/productos/4/3.png"
+  "funda-iphone-15": [
+    "/catalogo/productos/funda-iphone-15/01.jpg"
   ],
-  "5": [
-    "/catalogo/productos/5/1.jpg",
-    "/catalogo/productos/5/2.jpg",
-    "/catalogo/productos/5/3.png"
+  "iphone-13-128gb": [
+    "/catalogo/productos/iphone-13-128gb/01.jpg"
   ],
-  "6": [
-    "/catalogo/productos/6/1.png",
-    "/catalogo/productos/6/2.png",
-    "/catalogo/productos/6/3.png"
+  "iphone-14-128gb": [
+    "/catalogo/productos/iphone-14-128gb/01.png",
+    "/catalogo/productos/iphone-14-128gb/02.png",
+    "/catalogo/productos/iphone-14-128gb/03.png"
   ],
-  "7": [
-    "/catalogo/productos/7/1.png",
-    "/catalogo/productos/7/2.jpg",
-    "/catalogo/productos/7/3.jpg"
+  "iphone-15": [
+    "/catalogo/productos/iphone-15/01.png",
+    "/catalogo/productos/iphone-15/02.png",
+    "/catalogo/productos/iphone-15/03.png"
   ],
-  "8": [
-    "/catalogo/productos/8/1.png",
-    "/catalogo/productos/8/2.png"
+  "iphone-15-pro": [
+    "/catalogo/productos/iphone-15-pro/01.png",
+    "/catalogo/productos/iphone-15-pro/02.png",
+    "/catalogo/productos/iphone-15-pro/03.png"
   ],
-  "9": [
-    "/catalogo/productos/9/1.jpg"
+  "iphone-16": [
+    "/catalogo/productos/iphone-16/01.png",
+    "/catalogo/productos/iphone-16/02.png",
+    "/catalogo/productos/iphone-16/03.png"
   ],
-  "10": [
-    "/catalogo/productos/10/1.jpg"
+  "iphone-16-pro": [
+    "/catalogo/productos/iphone-16-pro/01.jpg"
   ],
-  "11": [
-    "/catalogo/productos/11/1.png",
-    "/catalogo/productos/11/2.png",
-    "/catalogo/productos/11/3.png"
+  "power-bank-10000mah": [
+    "/catalogo/productos/power-bank-10000mah/01.svg"
   ],
-  "12": [
-    "/catalogo/productos/12/1.jpg",
-    "/catalogo/productos/12/1.png",
-    "/catalogo/productos/12/2.png"
+  "vidrio-templado-iphone": [
+    "/catalogo/productos/vidrio-templado-iphone/01.png"
   ]
 };
 

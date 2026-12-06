@@ -6,7 +6,7 @@ const raiz = resolve(import.meta.dirname, '..');
 const publicDir = join(raiz, 'public');
 const catalogoDir = join(publicDir, 'catalogo');
 const destino = join(raiz, 'src', 'app', 'core', 'utils', 'catalogo-imagenes.generated.ts');
-const extensiones = new Set(['.avif', '.webp', '.png', '.jpg', '.jpeg']);
+const extensiones = new Set(['.avif', '.webp', '.png', '.jpg', '.jpeg', '.svg']);
 const ordenar = (a, b) => a.localeCompare(b, 'es', { numeric: true, sensitivity: 'base' });
 
 function esImagen(archivo) {
@@ -64,6 +64,21 @@ function buscarColeccion(tipo) {
   return Object.fromEntries([...mapa.entries()].filter(([, fotos]) => fotos.length));
 }
 
+// Las fotos de productos se identifican por slug estable, nunca por ID de BD.
+// Los IDs pueden cambiar entre instalaciones o al cargar datos previos.
+function buscarProductosPorSlug() {
+  const dir = join(catalogoDir, 'productos');
+  if (!existsSync(dir)) return {};
+
+  const productos = {};
+  for (const item of readdirSync(dir, { withFileTypes: true }).sort((a, b) => ordenar(a.name, b.name))) {
+    if (!item.isDirectory() || /^\d+$/.test(item.name) || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.name)) continue;
+    const fotos = archivos(join(dir, item.name)).map(url).slice(0, 3);
+    if (fotos.length) productos[item.name] = fotos;
+  }
+  return productos;
+}
+
 const secciones = {
   hero: elegirSeccion('hero', 'banner', 'banner-iphone-cobrizo') ?? '/catalogo/banner-iphone-cobrizo.webp',
   iphone: elegirSeccion('iphone', 'categoria-iphone'),
@@ -76,9 +91,9 @@ if (!secciones.iphone && existsSync(join(publicDir, 'image1.png'))) {
   secciones.iphone = '/image1.png';
 }
 
-const productos = buscarColeccion('productos');
+const productos = buscarProductosPorSlug();
 const variantes = buscarColeccion('variantes');
-const contenido = `// Archivo generado por scripts/actualizar-imagenes-catalogo.mjs. No editar a mano.\nexport const IMAGENES_SECCIONES_GENERADAS: Record<'hero' | 'servicio' | 'iphone' | 'accesorios', string | null> = ${JSON.stringify(secciones, null, 2)};\n\nexport const IMAGENES_PRODUCTOS_GENERADAS: Record<number, readonly string[]> = ${JSON.stringify(productos, null, 2)};\n\nexport const IMAGENES_VARIANTES_GENERADAS: Record<number, readonly string[]> = ${JSON.stringify(variantes, null, 2)};\n`;
+const contenido = `// Archivo generado por scripts/actualizar-imagenes-catalogo.mjs. No editar a mano.\nexport const IMAGENES_SECCIONES_GENERADAS: Record<'hero' | 'servicio' | 'iphone' | 'accesorios', string | null> = ${JSON.stringify(secciones, null, 2)};\n\nexport const IMAGENES_PRODUCTOS_GENERADAS: Record<string, readonly string[]> = ${JSON.stringify(productos, null, 2)};\n\nexport const IMAGENES_VARIANTES_GENERADAS: Record<number, readonly string[]> = ${JSON.stringify(variantes, null, 2)};\n`;
 mkdirSync(dirname(destino), { recursive: true });
 if (!existsSync(destino) || readFileSync(destino, 'utf8') !== contenido) {
   writeFileSync(destino, contenido, 'utf8');

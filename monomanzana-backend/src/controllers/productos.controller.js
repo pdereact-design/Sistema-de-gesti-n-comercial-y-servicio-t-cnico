@@ -27,6 +27,11 @@ const validarCampos = (body) => {
     errores.push('La marca es obligatoria.');
   }
 
+  // El tipo iphone identifica equipos Apple; no aceptar otras marcas.
+  if (tipo === 'iphone' && String(marca ?? '').trim().toLowerCase() !== 'apple') {
+    errores.push('Los teléfonos iPhone deben tener Apple como marca.');
+  }
+
   // Solo los iPhones requieren modelo
   if (tipo === 'iphone' && !modelo_iphone_id) {
     errores.push('El modelo de iPhone es obligatorio para productos de tipo iphone.');
@@ -220,7 +225,7 @@ const createProducto = async (req, res, next) => {
         trimSafe(descripcion),
         categoria_id,
         tipo === 'iphone' ? (modelo_iphone_id || null) : null,
-        trimSafe(marca),
+        tipo === 'iphone' ? 'Apple' : trimSafe(marca),
         stock_minimo,
         trimSafe(modelos_compatibles),
         slug,
@@ -296,7 +301,7 @@ const updateProducto = async (req, res, next) => {
         codigo.trim(), nombre.trim(), tipo,
         trimSafe(descripcion), categoria_id,
         tipo === 'iphone' ? (modelo_iphone_id || null) : null,
-        trimSafe(marca), stock_minimo,
+        tipo === 'iphone' ? 'Apple' : trimSafe(marca), stock_minimo,
         trimSafe(modelos_compatibles), slug, id,
       ]
     );

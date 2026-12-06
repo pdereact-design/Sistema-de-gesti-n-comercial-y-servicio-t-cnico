@@ -193,4 +193,13 @@ describe('Otros bodies — ids inválidos', () => {
     });
     assert.equal(res.status, 400);
   });
+
+  test('POST /api/productos rechaza teléfonos iPhone con otra marca', async () => {
+    const res = await req('POST', '/api/productos', {
+      nombre: 'iPhone de prueba', codigo: 'IPH-TEST-MARCA', tipo: 'iphone',
+      categoria_id: 1, modelo_iphone_id: 1, marca: 'Samsung',
+    });
+    assert.equal(res.status, 400);
+    assert.match(res.body.message, /Apple/);
+  });
 });
